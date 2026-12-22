@@ -25,3 +25,46 @@ button.link { background: none; padding: 0; text-decoration: underline; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; background: #fff; }
 th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+
+/* ---- Transitions and animations ----
+   Applied only when the visitor has not asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Cross-fade between pages (ignored by browsers without support) */
+  @view-transition { navigation: auto; }
+
+  :root { interpolate-size: allow-keywords; }
+
+  a, button, input, select, textarea, .card, .badge {
+    transition: transform .18s ease, box-shadow .18s ease, filter .18s ease,
+                border-color .18s ease, opacity .18s ease;
+  }
+
+  button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  button:active { transform: scale(.97); }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgb(47 107 60 / .25); }
+
+  .plot:hover, .plot:focus-visible { transform: translateY(-4px); box-shadow: 0 8px 20px rgb(29 36 28 / .14); }
+
+  /* Cards rise in, one after another on the status board */
+  main > .card, main > form.card, .plot { animation: rise .4s ease backwards; }
+  .plot:nth-child(2) { animation-delay: 60ms; }
+  .plot:nth-child(3) { animation-delay: 120ms; }
+  .plot:nth-child(4) { animation-delay: 180ms; }
+  .plot:nth-child(5) { animation-delay: 240ms; }
+  .plot:nth-child(n+6) { animation-delay: 300ms; }
+
+  .flash { animation: drop .35s ease backwards; }
+  .warn { animation: pulse 1.6s ease-in-out 3; }
+
+  /* "Record a planting" slides open */
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height .25s ease, content-visibility .25s allow-discrete;
+  }
+  details[open]::details-content { height: auto; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 4px rgb(224 161 0 / .35); } }
