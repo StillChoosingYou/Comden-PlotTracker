@@ -1,0 +1,137 @@
+"""Run with TEST_DATABASE_URL pointing to a throwaway database. It gets wiped."""
+import os
+import threading
+from datetime import timedelta
+
+import psycopg
+import pytest
+
+from app import create_app, db
+from app.plots import today
+
+URL = os.environ.get("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL not set")
+
+
+@pytest.fixture
+def app():
+    app = create_app({"DATABASE_URL": URL, "SECRET_KEY": "test", "TESTING": True})
+    with app.app_context():
+        db.get_db().execute(
+            "DROP TABLE IF EXISTS audit_log, planting_log, assignment, plot, users CASCADE"
+        )
+        db.migrate()
+    return app
+
+
+def sql(statement, params=()):
+    with psycopg.connect(URL, autocommit=True) as conn:
+        cur = conn.execute(statement, params)
+        return cur.fetchall() if cur.description else None
+
+
+def post(client, path, **data):
+    with client.session_transaction() as s:
+        s["csrf_token"] = "t"
+    return client.post(path, data={"csrf_token": "t", **data}, follow_redirects=True)
+
+
+def user(app, email, role="gardener"):
+    client = app.test_client()
+    post(client, "/register", full_name=email.split("@")[0], email=email, password="password123")
+    sql("UPDATE users SET role = %s WHERE email = %s", (role, email))
+    return client
+
+
+@pytest.fixture
+def admin(app):
+    client = user(app, "admin@x.test", "admin")
+    for code in ("A1", "A2"):
+        post(client, "/plots", code=code, size_sqm="10", sun_exposure="full")
+    return client
+
+
+def request_plot(client, start, end, plot=1):
+    post(client, f"/plots/{plot}/apply", start_date=start, end_date=end)
+    return sql("SELECT max(assignment_id) FROM assignment")[0][0]
+
+
+def status(assignment_id):
+    return sql("SELECT status FROM assignment WHERE assignment_id = %s", (assignment_id,))[0][0]
+
+
+@pytest.mark.parametrize(
+    "start, end, plot, expected",
+    [
+        ("2030-03-01", "2030-04-01", 1, "pending"),   # inside: rejected
+        ("2030-06-01", "2030-08-01", 1, "pending"),   # overlaps the end: rejected
+        ("2030-06-30", "2030-12-31", 1, "approved"),  # starts on excluded end date
+        ("2030-01-01", "2030-06-30", 2, "approved"),  # other plot
+        ("2029-01-01", "", 1, "pending"),             # open-ended overlap
+    ],
+)
+def test_conflict_detection(app, admin, start, end, plot, expected):
+    first = request_plot(user(app, "a@x.test"), "2030-01-01", "2030-06-30")
+    post(admin, f"/assignments/{first}/approve")
+    second = request_plot(user(app, "b@x.test"), start, end, plot)
+    post(admin, f"/assignments/{second}/approve")
+    assert status(second) == expected
+
+
+def test_simultaneous_approvals(app, admin):
+    ids = [
+        request_plot(user(app, f"{n}@x.test"), "2030-01-01", "2030-02-01") for n in ("a", "b")
+    ]
+    admins = [app.test_client(), app.test_client()]
+    for client in admins:
+        post(client, "/login", email="admin@x.test", password="password123")
+    barrier = threading.Barrier(2)
+
+    def approve(client, assignment_id):
+        barrier.wait()
+        post(client, f"/assignments/{assignment_id}/approve")
+
+    threads = [threading.Thread(target=approve, args=pair) for pair in zip(admins, ids)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(map(status, ids)) == ["approved", "pending"]
+
+
+def test_permissions_privacy_and_logging(app, admin):
+    alice, bob = user(app, "alice@x.test"), user(app, "bob@x.test")
+    now = today()
+    a = request_plot(alice, now.isoformat(), "")
+    assert alice.get("/plots/1").status_code == 200
+    assert post(bob, f"/assignments/{a}/approve").status_code == 403
+    assert post(bob, f"/assignments/{a}/release").status_code == 403
+    assert b"alice" not in bob.get("/plots/1").data
+    assert b"alice" not in app.test_client().get("/").data
+
+    crop = {"crop_name": "Pechay", "planted_on": now.isoformat()}
+    assert post(alice, f"/assignments/{a}/log", **crop).status_code == 403  # not approved
+    post(admin, f"/assignments/{a}/approve")
+    assert post(bob, f"/assignments/{a}/log", **crop).status_code == 403
+    assert b"Pechay" in post(alice, f"/assignments/{a}/log", **crop).data
+    assert b"Occupied" in app.test_client().get("/").data
+
+
+def test_release_frees_plot(app, admin):
+    now = today()
+    a = request_plot(user(app, "a@x.test"), (now - timedelta(days=10)).isoformat(), "")
+    post(admin, f"/assignments/{a}/approve")
+    post(admin, f"/assignments/{a}/release")
+    b = request_plot(user(app, "b@x.test"), now.isoformat(), "")
+    post(admin, f"/assignments/{b}/approve")
+    assert (status(a), status(b)) == ("released", "approved")
+
+
+def test_csrf_required(app):
+    assert app.test_client().post("/login", data={}).status_code == 400
+
+
+def test_bad_input_is_handled(app, admin):
+    assert post(admin, "/plots", code="B1", size_sqm="abc", sun_exposure="full").status_code == 200
+    assert post(admin, "/plots/1/apply", start_date="nope").status_code == 200
+    assert sql("SELECT count(*) FROM plot")[0][0] == 2

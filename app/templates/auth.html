@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Register' if register else 'Log in' }}</h1>
+<form method="post" class="stack card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if register %}<label>Full name <input name="full_name" required></label>{% endif %}
+  <label>Email <input type="email" name="email" required></label>
+  <label>Password <input type="password" name="password" required {% if register %}minlength="8"{% endif %}></label>
+  <button>{{ 'Create account' if register else 'Log in' }}</button>
+</form>
+{% endblock %}

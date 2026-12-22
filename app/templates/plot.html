@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+<h1>Plot {{ plot.code }}</h1>
+<p>{{ plot.size_sqm }} m² · {{ plot.sun_exposure }} sun · {{ plot.condition }}</p>
+
+{% if g.user.role == 'admin' %}
+<form method="post" action="{{ url_for('plots.set_condition', plot_id=plot.plot_id) }}">
+  {{ token() }}
+  <input type="hidden" name="condition" value="{{ 'usable' if plot.condition == 'maintenance' else 'maintenance' }}">
+  <button>{{ 'Mark usable' if plot.condition == 'maintenance' else 'Mark for maintenance' }}</button>
+</form>
+{% endif %}
+
+{% if plot.condition == 'usable' %}
+<h2>Request this plot</h2>
+<form method="post" action="{{ url_for('plots.apply', plot_id=plot.plot_id) }}" class="stack card">
+  {{ token() }}
+  <label>Start <input type="date" name="start_date" value="{{ today }}" required></label>
+  <label>End (not included; blank = open-ended) <input type="date" name="end_date"></label>
+  <button>Send request</button>
+</form>
+{% endif %}
+
+<h2>{{ 'Assignments' if g.user.role == 'admin' else 'My requests' }}</h2>
+{% for a in assignments %}
+<div class="card">
+  <p><strong>{{ a.full_name }}</strong> · {{ a.start_date }} to {{ a.end_date or 'open' }}
+     <span class="badge">{{ a.status }}</span>
+     {% if a.overlaps and g.user.role == 'admin' %}<span class="badge warn">Overlaps another request</span>{% endif %}</p>
+  <div class="row">
+    {% if g.user.role == 'admin' and a.status == 'pending' %}
+      {% for decision in ('approve', 'reject') %}
+      <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision=decision) }}">
+        {{ token() }}<button>{{ decision|capitalize }}</button>
+      </form>
+      {% endfor %}
+    {% endif %}
+    {% if a.status in ('pending', 'approved') %}
+      <form method="post" action="{{ url_for('plots.release', assignment_id=a.assignment_id) }}">
+        {{ token() }}<button class="secondary">Release</button>
+      </form>
+    {% endif %}
+  </div>
+  {% if a.can_log %}
+  <details>
+    <summary>Record a planting</summary>
+    <form method="post" action="{{ url_for('plots.add_log', assignment_id=a.assignment_id) }}" class="stack">
+      {{ token() }}
+      <label>Crop <input name="crop_name" required></label>
+      <label>Crop family <input name="crop_family"></label>
+      <label>Planted on <input type="date" name="planted_on" value="{{ today }}" required></label>
+      <label>Expected harvest <input type="date" name="harvest_due"></label>
+      <label>Notes <textarea name="notes"></textarea></label>
+      <button>Save</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% else %}
+<p>Nothing yet.</p>
+{% endfor %}
+
+<h2>Planting log</h2>
+{% if logs %}
+<div class="scroll"><table>
+  <tr><th>Planted</th><th>Crop</th><th>Family</th><th>Harvest</th><th>By</th><th>Notes</th></tr>
+  {% for l in logs %}
+  <tr><td>{{ l.planted_on }}</td><td>{{ l.crop_name }}</td><td>{{ l.crop_family }}</td>
+      <td>{{ l.harvest_due or '' }}</td><td>{{ l.full_name }}</td><td>{{ l.notes }}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p>No plantings recorded.</p>{% endif %}
+{% endblock %}
