@@ -2,17 +2,19 @@
 
 Records who uses which community garden plot and what they planted.
 
-## Features (v0.1)
+## Features (v0.2)
 
-- Status board: Available, Pending, Occupied, Maintenance (public, shows no names)
-- Admin and gardener accounts
-- Plot requests with admin approve / reject, and release
-- Planting log
-- Database constraint that blocks overlapping approved assignments
-- Audit records of changes
-
-Not built yet: map, QR codes, waitlist, dispute tickets, reminders, crop
-rotation advisor, reports.
+- **Status Board**: Live KPI summary, search, status/sun/zone filters, sorting, Grid/Table toggle, dark mode (public, protects gardener privacy)
+- **Interactive Garden Map** (`/map`): 2D spatial layout with admin drag-and-drop grid editor and printable view
+- **QR Code Tags** (`/plots/<id>/qr`, `/plots/qr-sheet`): Zero-dependency pure-Python SVG QR labels and printable multi-plot sheets
+- **Waitlist System** (`/waitlist`): Queue position tracking per plot, notify/fulfill/cancel controls, and release alerts
+- **Dispute & Maintenance Tickets** (`/tickets`): Categorized issue reporting with priorities, status workflow, and resolution notes
+- **Reminders & Harvest Alerts** (`/reminders`): Custom reminders plus auto-surfaced harvest countdowns and expiring assignment alerts
+- **Crop Rotation Advisor** (`/crops` & plot sidebar): 4-season rotation cycle guide, repeat-family warnings, companion/avoid lookup, harvest date estimator
+- **Planting & Harvest Logs**: Status tracking (`growing` / `harvested` / `failed`), yield (kg), visual progress bars
+- **Admin Command Center, Audit Log & Reports** (`/admin`, `/admin/audit`, `/admin/users`, `/reports`): Unified approvals queue, searchable audit trail, user role manager, SVG/CSS analytics, and formula-safe CSV exports
+- **Bulk & Sample Plot Tools**: Single plot form, batch generator, and one-click 12-plot sample garden seed
+- **Overlap Protection**: PostgreSQL GiST exclusion constraint blocks overlapping approved assignments
 
 ## Run locally (Windows PowerShell)
 
@@ -29,11 +31,13 @@ flask --app api.index create-admin
 flask --app api.index run --debug
 ```
 
+Re-running `flask --app api.index init-db` safely applies `migrations/002_features.sql` using idempotent `IF NOT EXISTS` statements.
+
 The app does not read `.env` files by itself. `.env.example` lists the variables.
 
 ## Deploy to Vercel
 
-1. Run `init-db` and `create-admin` once against your Supabase database.
+1. Run `init-db` (to apply all migrations) and `create-admin` once against your Supabase database.
 2. Import the repository in Vercel.
 3. Add `DATABASE_URL` (Supabase transaction pooler string) and `SECRET_KEY`.
 4. Deploy.

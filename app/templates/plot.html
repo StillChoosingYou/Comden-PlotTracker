@@ -1,74 +1,391 @@
 {% extends "base.html" %}
 {% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Plot {{ plot.code }} · Comden PlotTracker{% endblock %}
 {% block content %}
-<h1>Plot {{ plot.code }}</h1>
-<p>{{ plot.size_sqm }} m² · {{ plot.sun_exposure }} sun · {{ plot.condition }}</p>
 
-{% if g.user.role == 'admin' %}
-<form method="post" action="{{ url_for('plots.set_condition', plot_id=plot.plot_id) }}">
-  {{ token() }}
-  <input type="hidden" name="condition" value="{{ 'usable' if plot.condition == 'maintenance' else 'maintenance' }}">
-  <button>{{ 'Mark usable' if plot.condition == 'maintenance' else 'Mark for maintenance' }}</button>
-</form>
-{% endif %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('plots.board') }}">Status board</a>
+  <span>/</span>
+  <span>{{ plot.zone }}</span>
+  <span>/</span>
+  <strong>Plot {{ plot.code }}</strong>
+</nav>
 
-{% if plot.condition == 'usable' %}
-<h2>Request this plot</h2>
-<form method="post" action="{{ url_for('plots.apply', plot_id=plot.plot_id) }}" class="stack card">
-  {{ token() }}
-  <label>Start <input type="date" name="start_date" value="{{ today }}" required></label>
-  <label>End (not included; blank = open-ended) <input type="date" name="end_date"></label>
-  <button>Send request</button>
-</form>
-{% endif %}
+<section class="plot-hero {{ plot_state|lower }}">
+  <div>
+    <div class="row mb-1">
+      <h1 style="margin:0">Plot {{ plot.code }}</h1>
+      <span class="badge dot {{ plot_state|lower }}">{{ plot_state }}</span>
+      {% if plot.condition == 'maintenance' %}<span class="badge maintenance">Maintenance mode</span>{% endif %}
+    </div>
+    <div class="plot-specs mt-1">
+      <span class="spec-pill">{{ plot.zone }}</span>
+      <span class="spec-pill">{{ plot.size_sqm }} m²</span>
+      <span class="spec-pill">{% if plot.sun_exposure == 'full' %}☀ Full sun{% elif plot.sun_exposure == 'partial' %}⛅ Partial sun{% else %}☁ Shade{% endif %}</span>
+      <span class="spec-pill">{% if plot.water_access %}💧 Water access{% else %}No direct tap{% endif %}</span>
+      {% if plot.soil_type %}<span class="spec-pill">{{ plot.soil_type }}</span>{% endif %}
+    </div>
+    {% if plot.notes %}<p class="small muted mt-2 mb-0">{{ plot.notes }}</p>{% endif %}
+  </div>
 
-<h2>{{ 'Assignments' if g.user.role == 'admin' else 'My requests' }}</h2>
-{% for a in assignments %}
-<div class="card">
-  <p><strong>{{ a.full_name }}</strong> · {{ a.start_date }} to {{ a.end_date or 'open' }}
-     <span class="badge">{{ a.status }}</span>
-     {% if a.overlaps and g.user.role == 'admin' %}<span class="badge warn">Overlaps another request</span>{% endif %}</p>
-  <div class="row">
-    {% if g.user.role == 'admin' and a.status == 'pending' %}
-      {% for decision in ('approve', 'reject') %}
-      <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision=decision) }}">
-        {{ token() }}<button>{{ decision|capitalize }}</button>
-      </form>
-      {% endfor %}
-    {% endif %}
-    {% if a.status in ('pending', 'approved') %}
-      <form method="post" action="{{ url_for('plots.release', assignment_id=a.assignment_id) }}">
-        {{ token() }}<button class="secondary">Release</button>
+  <div class="row no-print">
+    <a class="btn secondary btn-sm" href="{{ url_for('tools.garden_map') }}">View on Map</a>
+    <a class="btn secondary btn-sm" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id) }}" target="_blank">Printable QR</a>
+    {% if g.user.role == 'admin' %}
+      <form method="post" action="{{ url_for('plots.set_condition', plot_id=plot.plot_id) }}" style="margin:0">
+        {{ token() }}
+        <input type="hidden" name="condition" value="{{ 'usable' if plot.condition == 'maintenance' else 'maintenance' }}">
+        <button class="btn-sm {{ 'soft' if plot.condition == 'maintenance' else 'secondary' }}" type="submit">
+          {{ 'Mark usable' if plot.condition == 'maintenance' else 'Mark for maintenance' }}
+        </button>
       </form>
     {% endif %}
   </div>
-  {% if a.can_log %}
-  <details>
-    <summary>Record a planting</summary>
-    <form method="post" action="{{ url_for('plots.add_log', assignment_id=a.assignment_id) }}" class="stack">
-      {{ token() }}
-      <label>Crop <input name="crop_name" required></label>
-      <label>Crop family <input name="crop_family"></label>
-      <label>Planted on <input type="date" name="planted_on" value="{{ today }}" required></label>
-      <label>Expected harvest <input type="date" name="harvest_due"></label>
-      <label>Notes <textarea name="notes"></textarea></label>
-      <button>Save</button>
-    </form>
-  </details>
-  {% endif %}
-</div>
-{% else %}
-<p>Nothing yet.</p>
-{% endfor %}
+</section>
 
-<h2>Planting log</h2>
-{% if logs %}
-<div class="scroll"><table>
-  <tr><th>Planted</th><th>Crop</th><th>Family</th><th>Harvest</th><th>By</th><th>Notes</th></tr>
-  {% for l in logs %}
-  <tr><td>{{ l.planted_on }}</td><td>{{ l.crop_name }}</td><td>{{ l.crop_family }}</td>
-      <td>{{ l.harvest_due or '' }}</td><td>{{ l.full_name }}</td><td>{{ l.notes }}</td></tr>
-  {% endfor %}
-</table></div>
-{% else %}<p>No plantings recorded.</p>{% endif %}
+<div class="two-col">
+  <!-- LEFT COLUMN: Request, Assignments, Planting Log -->
+  <div>
+    {% if plot.condition == 'usable' %}
+    <div class="card">
+      <h2 class="mb-1">Request this plot</h2>
+      <p class="small muted mb-2">Choose your desired start date. Leave end date blank for an open-ended assignment. Overlapping approved dates are blocked automatically.</p>
+      <form method="post" action="{{ url_for('plots.apply', plot_id=plot.plot_id) }}" class="stack">
+        {{ token() }}
+        <div class="form-grid">
+          <label>Start date <input type="date" name="start_date" value="{{ today }}" required></label>
+          <label>End date <span class="field-hint">(exclusive; blank = open)</span>
+            <input type="date" name="end_date">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit">Send request</button>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="card" style="border-left:4px solid var(--maint)">
+      <h3 class="mb-1">Under maintenance</h3>
+      <p class="small muted mb-0">New plot requests are paused while this bed is being repaired or rested.</p>
+    </div>
+    {% endif %}
+
+    <section class="section">
+      <div class="section-head">
+        <h2>{{ 'Assignments & requests' if g.user.role == 'admin' else 'My requests & assignments' }}</h2>
+        <span class="badge">{{ assignments|length }}</span>
+      </div>
+
+      {% for a in assignments %}
+      <div class="card">
+        <div class="row-between mb-1">
+          <div>
+            <strong>{{ a.full_name }}</strong>
+            <span class="small muted"> · {{ a.start_date }} to {{ a.end_date or 'open' }}</span>
+          </div>
+          <div class="row">
+            <span class="badge dot {{ a.status }}">{{ a.status }}</span>
+            {% if a.overlaps and g.user.role == 'admin' %}
+              <span class="badge warn">Overlaps another request</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row mt-2">
+          {% if g.user.role == 'admin' and a.status == 'pending' %}
+            <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='approve') }}" style="margin:0">
+              {{ token() }}<button class="btn-sm" type="submit">Approve</button>
+            </form>
+            <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='reject') }}" style="margin:0">
+              {{ token() }}<button class="btn-sm danger" type="submit">Reject</button>
+            </form>
+          {% endif %}
+          {% if a.status in ('pending', 'approved') %}
+            <form method="post" action="{{ url_for('plots.release', assignment_id=a.assignment_id) }}" style="margin:0">
+              {{ token() }}<button class="btn-sm secondary" type="submit">Release</button>
+            </form>
+          {% endif %}
+        </div>
+
+        {% if a.can_log %}
+        <details class="inline-details">
+          <summary>+ Record a planting</summary>
+          <div class="inline-body">
+            <form method="post" action="{{ url_for('plots.add_log', assignment_id=a.assignment_id) }}" class="stack">
+              {{ token() }}
+              <div class="form-grid">
+                <label>Crop name <input name="crop_name" placeholder="e.g. Pechay, Kamatis" required></label>
+                <label>Crop family
+                  <input name="crop_family" list="cropFamilies" placeholder="e.g. Brassicaceae">
+                </label>
+                <label>Planted on <input type="date" name="planted_on" value="{{ today }}" required></label>
+                <label>Expected harvest <input type="date" name="harvest_due"></label>
+              </div>
+              <label>Notes <textarea name="notes" placeholder="Spacing, compost added, seed source..."></textarea></label>
+              <div><button type="submit" class="btn-sm">Save planting</button></div>
+            </form>
+          </div>
+        </details>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="card card-alt"><p class="muted small mb-0">No requests or assignments recorded yet.</p></div>
+      {% endfor %}
+    </section>
+
+    <datalist id="cropFamilies">
+      {% for fam in family_suggestions %}<option value="{{ fam }}">{% endfor %}
+    </datalist>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Planting &amp; harvest log</h2>
+        <span class="badge">{{ logs|length }}</span>
+      </div>
+
+      {% if logs %}
+      <div class="card card-flush">
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th>Crop</th><th>Planted</th><th>Harvest / Status</th><th>By</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for l in logs %}
+              {% set overdue = l.status == 'growing' and l.harvest_due and l.harvest_due < today %}
+              <tr>
+                <td>
+                  <strong>{{ l.crop_name }}</strong>
+                  {% if l.crop_family %}<div class="xs muted">{{ l.crop_family }}</div>{% endif %}
+                  {% if l.notes %}<div class="xs soft mt-1">{{ l.notes }}</div>{% endif %}
+                </td>
+                <td class="small">{{ l.planted_on }}</td>
+                <td>
+                  <span class="badge {{ 'danger' if overdue else l.status }}">
+                    {% if overdue %}Overdue{% else %}{{ l.status|capitalize }}{% endif %}
+                  </span>
+                  {% if l.harvest_due %}
+                    <div class="xs muted mt-1">Due: {{ l.harvest_due }}</div>
+                  {% endif %}
+                  {% if l.harvested_on %}
+                    <div class="xs muted">Harvested: {{ l.harvested_on }}{% if l.yield_kg is not none %} ({{ l.yield_kg }} kg){% endif %}</div>
+                  {% endif %}
+                  {% if l.status == 'growing' and l.harvest_due and l.harvest_due > l.planted_on %}
+                    {% set total_days = (l.harvest_due - l.planted_on).days %}
+                    {% set elapsed = (today - l.planted_on).days %}
+                    {% set pct = [0, [100, ((elapsed * 100) // total_days)]|min]|max %}
+                    <div class="progress {{ 'danger' if overdue else 'avail' }} mt-1" style="max-width:120px" title="{{ pct }}% to expected harvest">
+                      <span style="width:{{ pct }}%"></span>
+                    </div>
+                  {% endif %}
+                </td>
+                <td class="small">{{ l.full_name }}</td>
+                <td>
+                  <details class="inline-details" style="margin-top:0">
+                    <summary style="padding:3px 8px;font-size:12px">Update</summary>
+                    <div class="inline-body" style="min-width:210px">
+                      <form method="post" action="{{ url_for('plots.update_log', log_id=l.log_id) }}" class="stack">
+                        {{ token() }}
+                        <label>Status
+                          <select name="status">
+                            <option value="growing" {% if l.status == 'growing' %}selected{% endif %}>Growing</option>
+                            <option value="harvested" {% if l.status == 'harvested' %}selected{% endif %}>Harvested</option>
+                            <option value="failed" {% if l.status == 'failed' %}selected{% endif %}>Failed</option>
+                          </select>
+                        </label>
+                        <label>Harvested on <input type="date" name="harvested_on" value="{{ l.harvested_on or '' }}"></label>
+                        <label>Yield (kg) <input type="number" step="0.01" min="0" name="yield_kg" value="{{ l.yield_kg if l.yield_kg is not none else '' }}"></label>
+                        <label>Notes <input name="notes" value="{{ l.notes }}"></label>
+                        <button type="submit" class="btn-sm">Save</button>
+                      </form>
+                      <form method="post" action="{{ url_for('plots.delete_log', log_id=l.log_id) }}" class="mt-1">
+                        {{ token() }}
+                        <button type="submit" class="btn-sm danger" style="width:100%" onclick="return confirm('Delete this planting log entry?')">Delete</button>
+                      </form>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% else %}
+      <div class="card card-alt"><p class="muted small mb-0">No plantings recorded yet. Approved gardeners can log crops from their assignment card above.</p></div>
+      {% endif %}
+    </section>
+
+    <!-- Plot Tickets -->
+    <section class="section">
+      <div class="section-head">
+        <h2>Issues &amp; maintenance tickets</h2>
+        <span class="badge">{{ tickets|length }}</span>
+      </div>
+
+      {% for t in tickets %}
+      <div class="card card-tight">
+        <div class="row-between">
+          <strong>#{{ t.ticket_id }} {{ t.subject }}</strong>
+          <div class="row">
+            <span class="badge {{ t.priority }}">{{ t.priority }}</span>
+            <span class="badge {{ t.status }}">{{ t.status.replace('_', ' ') }}</span>
+          </div>
+        </div>
+        <p class="xs muted mt-1 mb-0">{{ t.category|capitalize }} · Reported by {{ t.reporter_name }} · {{ t.created_at|manila_dt }}</p>
+        {% if t.description %}<p class="small mt-1 mb-0">{{ t.description }}</p>{% endif %}
+        {% if t.resolution %}<p class="small mt-1 mb-0"><strong>Resolution:</strong> {{ t.resolution }}</p>{% endif %}
+      </div>
+      {% endfor %}
+
+      <details class="panel">
+        <summary>Report an issue or dispute for Plot {{ plot.code }}</summary>
+        <div class="panel-body">
+          <form method="post" action="{{ url_for('tools.create_ticket') }}" class="stack">
+            {{ token() }}
+            <input type="hidden" name="plot_id" value="{{ plot.plot_id }}">
+            <input type="hidden" name="next" value="{{ url_for('plots.detail', plot_id=plot.plot_id) }}">
+            <div class="form-grid">
+              <label>Category
+                <select name="category">
+                  <option value="maintenance">Maintenance</option>
+                  <option value="water">Water / Irrigation</option>
+                  <option value="pest">Pest / Disease</option>
+                  <option value="dispute">Boundary / Dispute</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>Priority
+                <select name="priority">
+                  <option value="low">Low</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+            </div>
+            <label>Subject <input name="subject" placeholder="Broken hose connector, boundary overlap..." required></label>
+            <label>Description <textarea name="description" placeholder="Share helpful details for the garden admins."></textarea></label>
+            <div><button type="submit" class="btn-sm">Submit ticket</button></div>
+          </form>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <!-- RIGHT COLUMN: Crop Rotation Advisor, Waitlist, QR Label, Admin Edit -->
+  <aside>
+    <!-- Crop Rotation Advisor -->
+    <div class="card" style="border-top:4px solid {{ '#d97706' if rotation.status == 'caution' else 'var(--brand)' }}">
+      <div class="row-between mb-1">
+        <h3 style="margin:0">Crop Rotation Advisor</h3>
+        <span class="badge {{ 'warn' if rotation.status == 'caution' else 'available' }}">
+          {% if rotation.status == 'caution' %}Repeat alert{% elif rotation.status == 'fresh' %}Fresh bed{% else %}Ready{% endif %}
+        </span>
+      </div>
+      <p class="small fw-600 mb-1">{{ rotation.headline }}</p>
+      <p class="xs muted mb-2">{{ rotation.summary }}</p>
+
+      {% if rotation.recommended %}
+        <div class="xs fw-600 soft mb-1">RECOMMENDED NEXT FOR {{ plot.sun_exposure|upper }} SUN</div>
+        <div class="stack" style="gap:8px">
+          {% for grp in rotation.recommended %}
+          <div style="padding:9px 10px;border-radius:8px;background:var(--surface-alt);border:1px solid var(--line);border-left:3px solid {{ grp.color }}">
+            <div class="small fw-600">{{ grp.label }}</div>
+            <div class="xs muted">{{ grp.examples[:3]|join(', ') }}</div>
+            <div class="xs soft">{{ grp.days[0] }}–{{ grp.days[1] }} days · {{ grp.role }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <a class="btn soft btn-sm mt-2" style="width:100%" href="{{ url_for('tools.crops_guide') }}">Open full Crop Advisor</a>
+    </div>
+
+    <!-- Waitlist Card -->
+    <div class="card">
+      <div class="row-between mb-1">
+        <h3 style="margin:0">Waitlist</h3>
+        <span class="badge">{{ waitlist_count }} waiting</span>
+      </div>
+      {% if waitlist_mine %}
+        <p class="small mb-2">
+          You are on this plot's waitlist
+          {% if waitlist_pos %}<strong>(#{{ waitlist_pos }} in queue)</strong>{% endif %}
+          — <span class="badge {{ waitlist_mine.status }}">{{ waitlist_mine.status }}</span>.
+        </p>
+        <form method="post" action="{{ url_for('tools.update_waitlist', waitlist_id=waitlist_mine.waitlist_id) }}">
+          {{ token() }}
+          <input type="hidden" name="status" value="cancelled">
+          <input type="hidden" name="next" value="{{ url_for('plots.detail', plot_id=plot.plot_id) }}">
+          <button type="submit" class="btn-sm secondary" style="width:100%">Leave waitlist</button>
+        </form>
+      {% else %}
+        <p class="xs muted mb-2">Want to be notified when Plot {{ plot.code }} opens up?</p>
+        <form method="post" action="{{ url_for('tools.join_waitlist', plot_id=plot.plot_id) }}" class="stack">
+          {{ token() }}
+          <label>Preferred start (optional) <input type="date" name="preferred_start"></label>
+          <label>Note (optional) <input name="notes" placeholder="Planning to grow greens..."></label>
+          <button type="submit" class="btn-sm soft">Join waitlist</button>
+        </form>
+      {% endif %}
+
+      {% if g.user.role == 'admin' and waitlist_queue %}
+        <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+        <div class="xs fw-600 soft mb-1">ADMIN QUEUE</div>
+        {% for w in waitlist_queue %}
+          <div class="row-between small mb-1">
+            <span>{{ loop.index }}. {{ w.full_name }}</span>
+            <span class="badge {{ w.status }}">{{ w.status }}</span>
+          </div>
+        {% endfor %}
+        <a class="xs" href="{{ url_for('tools.waitlist_view') }}">Manage waitlist →</a>
+      {% endif %}
+    </div>
+
+    <!-- QR Code Card -->
+    <div class="card" style="text-align:center">
+      <h3 class="mb-2">Plot QR Tag</h3>
+      <div class="qr-box">{{ qr_inline|safe }}</div>
+      <p class="xs muted mt-2 mb-2">Attach this label to the bed stake so gardeners can jump straight here.</p>
+      <div class="row" style="justify-content:center">
+        <a class="btn btn-sm soft" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id) }}" target="_blank">Print label</a>
+        <a class="btn btn-sm secondary" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id, format='svg') }}" download="plot-{{ plot.code }}.svg">SVG</a>
+      </div>
+    </div>
+
+    <!-- Admin Edit / Delete Plot -->
+    {% if g.user.role == 'admin' %}
+    <details class="panel">
+      <summary>Admin · Edit plot settings</summary>
+      <div class="panel-body">
+        <form method="post" action="{{ url_for('plots.edit_plot', plot_id=plot.plot_id) }}" class="stack">
+          {{ token() }}
+          <label>Code <input name="code" value="{{ plot.code }}" required></label>
+          <label>Zone <input name="zone" value="{{ plot.zone }}"></label>
+          <label>Size (m²) <input type="number" step="0.01" min="0.01" name="size_sqm" value="{{ plot.size_sqm }}" required></label>
+          <label>Sun
+            <select name="sun_exposure">
+              <option value="full" {% if plot.sun_exposure == 'full' %}selected{% endif %}>Full sun</option>
+              <option value="partial" {% if plot.sun_exposure == 'partial' %}selected{% endif %}>Partial sun</option>
+              <option value="shade" {% if plot.sun_exposure == 'shade' %}selected{% endif %}>Shade</option>
+            </select>
+          </label>
+          <label>Soil type <input name="soil_type" value="{{ plot.soil_type }}"></label>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr">
+            <label>Map row <input type="number" name="row_pos" value="{{ plot.row_pos if plot.row_pos is not none else '' }}"></label>
+            <label>Map col <input type="number" name="col_pos" value="{{ plot.col_pos if plot.col_pos is not none else '' }}"></label>
+          </div>
+          <label>Notes <textarea name="notes">{{ plot.notes }}</textarea></label>
+          <label class="checkbox-row"><input type="checkbox" name="water_access" value="1" {% if plot.water_access %}checked{% endif %}> Water access nearby</label>
+          <button type="submit" class="btn-sm">Save changes</button>
+        </form>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <form method="post" action="{{ url_for('plots.delete_plot', plot_id=plot.plot_id) }}">
+          {{ token() }}
+          <button type="submit" class="btn-sm danger" style="width:100%" onclick="return confirm('Permanently delete Plot {{ plot.code }}? Only works if it has no assignment history.')">Delete unused plot</button>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

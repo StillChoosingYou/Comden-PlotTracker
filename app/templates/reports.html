@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Reports & Analytics · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Insights &amp; Exports</span>
+    <h1>Garden reports</h1>
+    <p class="page-head-sub">Utilization, planting activity, crop family balance, harvest yields, and spreadsheet exports as of {{ today }}.</p>
+  </div>
+  <div class="row no-print">
+    <button type="button" class="btn secondary" onclick="window.print()">Print report</button>
+  </div>
+</div>
+
+<!-- Export toolbar -->
+<div class="card card-alt no-print">
+  <div class="row-between">
+    <strong class="small">Download CSV exports</strong>
+    <div class="row">
+      <a class="btn btn-sm soft" href="{{ url_for('tools.export_csv', kind='plots') }}">Plots CSV</a>
+      <a class="btn btn-sm soft" href="{{ url_for('tools.export_csv', kind='assignments') }}">Assignments CSV</a>
+      <a class="btn btn-sm soft" href="{{ url_for('tools.export_csv', kind='plantings') }}">Plantings CSV</a>
+      <a class="btn btn-sm soft" href="{{ url_for('tools.export_csv', kind='tickets') }}">Tickets CSV</a>
+      <a class="btn btn-sm soft" href="{{ url_for('tools.export_csv', kind='audit') }}">Audit Log CSV</a>
+    </div>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi k-brand">
+    <span class="kpi-label">Utilization</span>
+    <span class="kpi-val">{{ stats.util_pct }}%</span>
+    <span class="kpi-note">{{ stats.counts.Occupied }} of {{ stats.total - stats.counts.Maintenance }} usable</span>
+  </div>
+  <div class="kpi k-avail">
+    <span class="kpi-label">Total Plantings</span>
+    <span class="kpi-val">{{ crop_totals.total }}</span>
+    <span class="kpi-note">{{ crop_totals.growing }} growing · {{ crop_totals.harvested }} harvested</span>
+  </div>
+  <div class="kpi k-occupied">
+    <span class="kpi-label">Recorded Yield</span>
+    <span class="kpi-val">{{ "%.1f"|format(crop_totals.yield_kg) }} kg</span>
+    <span class="kpi-note">Across harvested logs</span>
+  </div>
+  <div class="kpi k-pending">
+    <span class="kpi-label">Tickets</span>
+    <span class="kpi-val">{{ ticket_totals.total }}</span>
+    <span class="kpi-note">{{ ticket_totals.open_cnt }} open · {{ ticket_totals.done_cnt }} resolved</span>
+  </div>
+</section>
+
+<div class="two-col-even">
+  <!-- Plot Status Distribution -->
+  <div class="card">
+    <h2 class="mb-2">Plot status distribution</h2>
+    {% set denom = stats.total if stats.total else 1 %}
+    <div class="bar-chart">
+      {% for label, color in [('Available', 'var(--avail)'), ('Pending', 'var(--pending)'), ('Occupied', 'var(--occupied)'), ('Maintenance', 'var(--maint)')] %}
+      {% set val = stats.counts[label] %}
+      <div class="bar-row">
+        <span>{{ label }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (val * 100 // denom) }}%;background:{{ color }}"></div></div>
+        <strong style="text-align:right">{{ val }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h3 class="mt-3 mb-2">Sun exposure</h3>
+    <div class="bar-chart">
+      {% for key, label in [('full', 'Full sun'), ('partial', 'Partial sun'), ('shade', 'Shade')] %}
+      {% set val = stats.sun_counts[key] %}
+      <div class="bar-row">
+        <span>{{ label }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (val * 100 // denom) }}%"></div></div>
+        <strong style="text-align:right">{{ val }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Monthly Planting Activity -->
+  <div class="card">
+    <h2 class="mb-2">Monthly planting activity</h2>
+    {% if monthly %}
+    <div class="col-chart">
+      {% for m in monthly %}
+      <div class="col-bar" title="{{ m.ym }}: {{ m.cnt }} plantings">
+        <span class="xs fw-600">{{ m.cnt }}</span>
+        <div class="col-bar-fill" style="height:{{ ((m.cnt * 120) // max_monthly) }}px"></div>
+        <span class="xs soft">{{ m.ym[5:] }}/{{ m.ym[2:4] }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="small muted mb-0">No planting logs recorded yet. Monthly trends will appear automatically as crops are logged.</p>
+    {% endif %}
+
+    <h3 class="mt-3 mb-2">Zone breakdown</h3>
+    <table>
+      <thead><tr><th>Zone</th><th>Plots</th><th>Area (m²)</th></tr></thead>
+      <tbody>
+        {% for z in zone_rows %}
+        <tr><td><strong>{{ z.zone }}</strong></td><td>{{ z.total }}</td><td>{{ "%.1f"|format(z.area) }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="small muted">No zones yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="two-col-even section">
+  <div class="card">
+    <h2 class="mb-2">Top planted crops</h2>
+    <table>
+      <thead><tr><th>Crop</th><th>Family</th><th>Logs</th><th>Yield (kg)</th></tr></thead>
+      <tbody>
+        {% for c in top_crops %}
+        <tr>
+          <td><strong>{{ c.crop_name }}</strong></td>
+          <td class="small muted">{{ c.crop_family or '—' }}</td>
+          <td>{{ c.cnt }}</td>
+          <td>{{ "%.2f"|format(c.total_yield) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="small muted">No crops logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2 class="mb-2">Crop family balance</h2>
+    {% if family_breakdown %}
+    {% set fmax = family_breakdown[0][1] if family_breakdown else 1 %}
+    <div class="bar-chart">
+      {% for label, val in family_breakdown %}
+      <div class="bar-row" style="grid-template-columns:165px 1fr 38px">
+        <span class="small">{{ label }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (val * 100 // fmax) }}%"></div></div>
+        <strong style="text-align:right">{{ val }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="small muted mb-0">Crop family diversity metrics will appear once plantings are logged.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,11 +1,63 @@
 {% extends "base.html" %}
+{% block title %}{{ 'Register' if register else 'Log in' }} · Comden PlotTracker{% endblock %}
 {% block content %}
-<h1>{{ 'Register' if register else 'Log in' }}</h1>
-<form method="post" class="stack card">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% if register %}<label>Full name <input name="full_name" required></label>{% endif %}
-  <label>Email <input type="email" name="email" required></label>
-  <label>Password <input type="password" name="password" required {% if register %}minlength="8"{% endif %}></label>
-  <button>{{ 'Create account' if register else 'Log in' }}</button>
-</form>
+<div class="auth-wrap">
+  <aside class="auth-aside">
+    <div>
+      <div style="display:inline-flex;align-items:center;gap:8px;font-weight:700;margin-bottom:24px;opacity:.92">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22V12"/><path d="M12 12C12 7 7.5 3 2 3c0 5.5 4 9 10 9Z"/><path d="M12 15c0-5 4.5-9 10-9 0 5.5-4 9-10 9Z"/>
+        </svg>
+        Comden PlotTracker
+      </div>
+      <h2>{{ 'Grow with our community.' if register else 'Welcome back to the garden.' }}</h2>
+      <p>Request plots, track seasonal plantings, check crop rotation advice, and coordinate garden maintenance in one calm workspace.</p>
+      <ul class="auth-features">
+        <li>✓ Overlap-protected plot scheduling</li>
+        <li>✓ Planting &amp; harvest yield logs with reminders</li>
+        <li>✓ Built-in crop rotation &amp; companion advisor</li>
+        <li>✓ Waitlist &amp; maintenance ticket tracking</li>
+      </ul>
+    </div>
+    <p class="xs" style="opacity:.75;margin:0">Gardener names stay private on the public status board and map.</p>
+  </aside>
+
+  <div class="auth-form-pane">
+    <h1 style="font-size:26px">{{ 'Create account' if register else 'Log in' }}</h1>
+    <p class="muted small mb-3">
+      {% if register %}
+        Start as a gardener account. Admins can upgrade roles later.
+      {% else %}
+        Sign in to manage your plots, requests, and planting logs.
+      {% endif %}
+    </p>
+
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if register %}
+        <label>Full name
+          <input name="full_name" placeholder="Juan Dela Cruz" autocomplete="name" required>
+        </label>
+      {% endif %}
+      <label>Email address
+        <input type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+      </label>
+      <label>Password
+        <span class="pw-wrap">
+          <input type="password" id="authPw" name="password" placeholder="{{ 'At least 8 characters' if register else 'Your password' }}" autocomplete="{{ 'new-password' if register else 'current-password' }}" required {% if register %}minlength="8"{% endif %}>
+          <button type="button" class="pw-toggle" data-toggle-pw="authPw">Show</button>
+        </span>
+      </label>
+      <button class="btn-lg mt-1" type="submit">{{ 'Create account' if register else 'Log in' }}</button>
+    </form>
+
+    <p class="small muted mt-3 mb-0" style="text-align:center">
+      {% if register %}
+        Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>
+      {% else %}
+        New to the garden? <a href="{{ url_for('auth.register') }}">Create an account</a>
+      {% endif %}
+    </p>
+  </div>
+</div>
 {% endblock %}

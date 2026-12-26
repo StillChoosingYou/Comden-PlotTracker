@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Printable QR Sheet · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head no-print">
+  <div>
+    <span class="eyebrow">Field Signage</span>
+    <h1>Printable QR Label Sheet</h1>
+    <p class="page-head-sub">Cut out and laminate these weather-ready bed tags for every garden plot.</p>
+  </div>
+  <div class="row">
+    <a class="btn secondary" href="{{ url_for('plots.board') }}">← Status board</a>
+    <button type="button" class="btn" onclick="window.print()">Print all labels</button>
+  </div>
+</div>
+
+{% if items %}
+<div class="qr-sheet-grid">
+  {% for item in items %}
+  <div class="qr-label-card">
+    <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1e5631">Comden PlotTracker</div>
+    <h3>{{ item.plot.code }}</h3>
+    <div class="meta">{{ item.plot.zone }} · {{ item.plot.size_sqm }} m² · {{ item.plot.sun_exposure|capitalize }}</div>
+    <div>{{ item.svg|safe }}</div>
+    <div style="font-size:10px;color:#556659;margin-top:6px">Scan for status &amp; log</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h3>No plots to generate labels for</h3>
+  <p>Add plots first, then return here to print QR tags for the entire garden.</p>
+  <a class="btn" href="{{ url_for('plots.board') }}">Go to Status board</a>
+</div>
+{% endif %}
+{% endblock %}

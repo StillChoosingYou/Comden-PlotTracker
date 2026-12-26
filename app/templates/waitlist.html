@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Waitlist · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Queue Management</span>
+    <h1>{{ 'Waitlist queues' if g.user.role == 'admin' else 'My waitlist' }}</h1>
+    <p class="page-head-sub">Track gardeners waiting for occupied plots. Positions are ordered strictly by request timestamp.</p>
+  </div>
+  <a class="btn secondary" href="{{ url_for('plots.board') }}">Browse plots</a>
+</div>
+
+<div class="two-col">
+  <div>
+    {% if entries %}
+    <div class="card card-flush">
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Plot</th>
+              {% if g.user.role == 'admin' %}<th>Gardener</th>{% endif %}
+              <th>Pos</th>
+              <th>Preferred start</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for w in entries %}
+            <tr>
+              <td>
+                <a class="fw-600" href="{{ url_for('plots.detail', plot_id=w.plot_id) }}">{{ w.plot_code }}</a>
+                <div class="xs muted">{{ w.zone }}</div>
+              </td>
+              {% if g.user.role == 'admin' %}
+              <td>
+                <strong>{{ w.full_name }}</strong>
+                <div class="xs muted">{{ w.email }}</div>
+                {% if w.notes %}<div class="xs soft">{{ w.notes }}</div>{% endif %}
+              </td>
+              {% endif %}
+              <td>{% if w.status == 'waiting' %}<strong>#{{ w.position }}</strong>{% else %}—{% endif %}</td>
+              <td class="small">{{ w.preferred_start or 'Flexible' }}</td>
+              <td><span class="badge {{ w.status }}">{{ w.status }}</span></td>
+              <td>
+                <div class="row">
+                  {% if g.user.role == 'admin' %}
+                    {% if w.status == 'waiting' %}
+                    <form method="post" action="{{ url_for('tools.update_waitlist', waitlist_id=w.waitlist_id) }}" style="margin:0">
+                      {{ token() }}<input type="hidden" name="status" value="notified">
+                      <button class="btn-sm soft" type="submit">Notify</button>
+                    </form>
+                    {% endif %}
+                    {% if w.status in ('waiting', 'notified') %}
+                    <form method="post" action="{{ url_for('tools.update_waitlist', waitlist_id=w.waitlist_id) }}" style="margin:0">
+                      {{ token() }}<input type="hidden" name="status" value="fulfilled">
+                      <button class="btn-sm" type="submit">Fulfill</button>
+                    </form>
+                    {% endif %}
+                  {% endif %}
+                  {% if w.status in ('waiting', 'notified') %}
+                  <form method="post" action="{{ url_for('tools.update_waitlist', waitlist_id=w.waitlist_id) }}" style="margin:0">
+                    {{ token() }}<input type="hidden" name="status" value="cancelled">
+                    <button class="btn-sm secondary" type="submit">Cancel</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No waitlist entries yet</h3>
+      <p>Join the waitlist for any occupied plot from its detail page or using the quick form on the right.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3 class="mb-1">Join a plot waitlist</h3>
+      <p class="xs muted mb-2">Pick a plot to reserve your spot in line when it becomes available.</p>
+      {% if plots %}
+      <form method="post" id="quickWaitlistForm" class="stack" action="{{ url_for('tools.join_waitlist', plot_id=plots[0].plot_id) }}" data-action-template="/plots/__ID__/waitlist">
+        {{ token() }}
+        <input type="hidden" name="next" value="{{ url_for('tools.waitlist_view') }}">
+        <label>Plot
+          <select id="waitlistPlotSelect">
+            {% for p in plots %}
+              <option value="{{ p.plot_id }}">{{ p.code }} — {{ p.zone }} ({{ p.state }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Preferred start date <input type="date" name="preferred_start"></label>
+        <label>Notes <textarea name="notes" placeholder="Optional crop plan or scheduling note..."></textarea></label>
+        <button type="submit">Join waitlist</button>
+      </form>
+      {% else %}
+      <p class="small muted mb-0">No plots available yet.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

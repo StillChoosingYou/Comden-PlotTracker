@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Tickets · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Disputes &amp; Maintenance</span>
+    <h1>Support &amp; issue tickets</h1>
+    <p class="page-head-sub">Report broken taps, pests, maintenance needs, or boundary disputes. Gardeners see only their own tickets.</p>
+  </div>
+</div>
+
+<div class="quick-tabs">
+  {% for key, label in [('all', 'All'), ('open', 'Open'), ('in_progress', 'In progress'), ('resolved', 'Resolved'), ('closed', 'Closed')] %}
+    <a class="chip {% if status_filter == key %}active{% endif %}" href="{{ url_for('tools.tickets_view', status=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="two-col">
+  <div>
+    {% for t in tickets %}
+    <div class="card">
+      <div class="row-between mb-1">
+        <div class="row">
+          <strong>#{{ t.ticket_id }} {{ t.subject }}</strong>
+          {% if t.plot_code %}
+            <a class="badge info" style="text-decoration:none" href="{{ url_for('plots.detail', plot_id=t.plot_id) }}">Plot {{ t.plot_code }}</a>
+          {% endif %}
+        </div>
+        <div class="row">
+          <span class="badge {{ t.priority }}">{{ t.priority }}</span>
+          <span class="badge {{ t.status }}">{{ t.status.replace('_', ' ') }}</span>
+        </div>
+      </div>
+      <p class="xs muted mb-1">{{ t.category|capitalize }} · By {{ t.reporter_name }} · {{ t.created_at|manila_dt }}</p>
+      {% if t.description %}<p class="small mb-1">{{ t.description }}</p>{% endif %}
+      {% if t.resolution %}
+        <div style="padding:8px 10px;border-radius:8px;background:var(--avail-bg);border:1px solid var(--avail-line)" class="small mt-1">
+          <strong>Resolution:</strong> {{ t.resolution }}
+          {% if t.resolved_at %}<div class="xs muted">{{ t.resolved_at|manila_dt }}</div>{% endif %}
+        </div>
+      {% endif %}
+
+      {% if g.user.role == 'admin' %}
+      <details class="inline-details">
+        <summary>Admin · Update ticket</summary>
+        <div class="inline-body">
+          <form method="post" action="{{ url_for('tools.update_ticket', ticket_id=t.ticket_id) }}" class="stack">
+            {{ token() }}
+            <label>Status
+              <select name="status">
+                {% for st in ('open', 'in_progress', 'resolved', 'closed') %}
+                  <option value="{{ st }}" {% if t.status == st %}selected{% endif %}>{{ st.replace('_', ' ')|capitalize }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Resolution notes <textarea name="resolution" placeholder="What action was taken?">{{ t.resolution }}</textarea></label>
+            <div><button type="submit" class="btn-sm">Save update</button></div>
+          </form>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No tickets found</h3>
+      <p>Everything looks calm in the garden. Use the form on the right if you notice an issue or dispute.</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3 class="mb-2">Submit a new ticket</h3>
+      <form method="post" action="{{ url_for('tools.create_ticket') }}" class="stack">
+        {{ token() }}
+        <label>Plot (optional)
+          <select name="plot_id">
+            <option value="">General garden area</option>
+            {% for p in plots %}
+              <option value="{{ p.plot_id }}">{{ p.code }} · {{ p.zone }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <label>Category
+            <select name="category">
+              <option value="maintenance">Maintenance</option>
+              <option value="water">Water</option>
+              <option value="pest">Pest / Disease</option>
+              <option value="dispute">Dispute</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Priority
+            <select name="priority">
+              <option value="low">Low</option>
+              <option value="normal" selected>Normal</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+        </div>
+        <label>Subject <input name="subject" placeholder="Short summary..." required></label>
+        <label>Description <textarea name="description" placeholder="Include location, details, or suggested fix."></textarea></label>
+        <button type="submit">Submit ticket</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

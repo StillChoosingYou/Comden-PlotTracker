@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Users · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <nav class="breadcrumb"><a href="{{ url_for('tools.admin_hub') }}">Admin</a><span>/</span><strong>Users</strong></nav>
+    <h1>Members &amp; roles</h1>
+    <p class="page-head-sub">Manage gardener and administrator permissions across the community garden.</p>
+  </div>
+</div>
+
+<div class="card card-flush">
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Active plots</th><th>Pending</th><th>Logs</th><th>Change role</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.full_name }}</strong></td>
+          <td class="small muted">{{ u.email }}</td>
+          <td><span class="badge {{ 'approved' if u.role == 'admin' else 'occupied' }}">{{ u.role }}</span></td>
+          <td>{{ u.active_plots }}</td>
+          <td>{{ u.pending_reqs }}</td>
+          <td>{{ u.log_count }}</td>
+          <td>
+            {% if u.user_id == g.user.user_id %}
+              <span class="xs soft">Current account</span>
+            {% else %}
+              <form method="post" action="{{ url_for('tools.change_role', user_id=u.user_id) }}" class="row" style="margin:0">
+                {{ token() }}
+                <input type="hidden" name="role" value="{{ 'gardener' if u.role == 'admin' else 'admin' }}">
+                <button class="btn-sm {{ 'secondary' if u.role == 'admin' else 'soft' }}" type="submit">
+                  {{ 'Set gardener' if u.role == 'admin' else 'Promote to admin' }}
+                </button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

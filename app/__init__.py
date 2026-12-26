@@ -1,11 +1,14 @@
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 
 import click
 from flask import Flask, abort, g, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import db
+
+MANILA = timezone(timedelta(hours=8))
 
 
 def create_app(config=None):
@@ -25,9 +28,11 @@ def create_app(config=None):
 
     from .auth import bp as auth_bp
     from .plots import bp as plots_bp
+    from .tools import bp as tools_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(plots_bp)
+    app.register_blueprint(tools_bp)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -35,8 +40,39 @@ def create_app(config=None):
             return
         uid = session.get("user_id")
         g.user = db.one("SELECT * FROM users WHERE user_id = %s", (uid,)) if uid else None
+        g.nav_badges = {"admin_pending": 0, "admin_tickets": 0, "reminders": 0}
+        if g.user:
+            now = datetime.now(MANILA).date()
+            soon = now + timedelta(days=7)
+            if g.user["role"] == "admin":
+                row = db.one(
+                    """
+                    SELECT
+                      (SELECT count(*) FROM assignment WHERE status = 'pending') AS pending_req,
+                      (SELECT count(*) FROM ticket WHERE status IN ('open', 'in_progress')) AS open_tix
+                    """
+                )
+                if row:
+                    g.nav_badges["admin_pending"] = row["pending_req"]
+                    g.nav_badges["admin_tickets"] = row["open_tix"]
+            rem = db.one(
+                """
+                SELECT
+                  (SELECT count(*) FROM reminder
+                    WHERE user_id = %(me)s AND NOT is_done AND due_date <= %(soon)s)
+                  + (SELECT count(*) FROM planting_log l
+                      JOIN assignment a USING (assignment_id)
+                      WHERE a.user_id = %(me)s AND l.status = 'growing'
+                        AND l.harvest_due IS NOT NULL AND l.harvest_due <= %(soon)s)
+                  AS cnt
+                """,
+                {"me": g.user["user_id"], "soon": soon},
+            )
+            if rem:
+                g.nav_badges["reminders"] = rem["cnt"]
+
         if request.method == "POST":
-            sent = request.form.get("csrf_token", "")
+            sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
             expected = session.get("csrf_token", "")
             if not expected or not secrets.compare_digest(sent.encode(), expected.encode()):
                 abort(400, "Invalid form token. Reload the page and try again.")
@@ -45,6 +81,15 @@ def create_app(config=None):
         return session.setdefault("csrf_token", secrets.token_hex(16))
 
     app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.globals["manila_today"] = lambda: datetime.now(MANILA).date()
+
+    @app.template_filter("manila_dt")
+    def manila_dt(value):
+        if not value:
+            return ""
+        if value.tzinfo is None:
+            return value.strftime("%Y-%m-%d %H:%M")
+        return value.astimezone(MANILA).strftime("%b %d, %Y · %I:%M %p")
 
     @app.errorhandler(400)
     @app.errorhandler(403)
@@ -54,7 +99,7 @@ def create_app(config=None):
 
     @app.cli.command("init-db")
     def init_db():
-        """Create the tables."""
+        """Create and migrate database tables."""
         db.migrate()
         click.echo("Database ready.")
 

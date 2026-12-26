@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Garden Map · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Spatial Layout</span>
+    <h1>Interactive Garden Map</h1>
+    <p class="page-head-sub">Explore plot positions, sun zones, and live status. Names remain hidden on the public map.</p>
+  </div>
+  <div class="row no-print">
+    {% if g.user and g.user.role == 'admin' and plots %}
+      <button type="button" class="btn secondary" id="toggleMapEdit">Edit layout</button>
+      <button type="button" class="btn hidden" id="saveMapLayout">Save layout</button>
+    {% endif %}
+    <button type="button" class="btn secondary" onclick="window.print()">Print map</button>
+    <a class="btn soft" href="{{ url_for('plots.board') }}">Status board</a>
+  </div>
+</div>
+
+<!-- Legend -->
+<div class="toolbar no-print">
+  <div class="row">
+    <span class="badge dot available">Available ({{ stats.counts.Available }})</span>
+    <span class="badge dot pending">Pending ({{ stats.counts.Pending }})</span>
+    <span class="badge dot occupied">Occupied ({{ stats.counts.Occupied }})</span>
+    <span class="badge dot maintenance">Maintenance ({{ stats.counts.Maintenance }})</span>
+  </div>
+  <div class="small muted">
+    <span id="mapHint">Click any bed to view details, request dates, or inspect its QR label.</span>
+  </div>
+</div>
+
+{% if plots %}
+<div class="map-board" id="mapBoard" data-save-url="{{ url_for('tools.save_map_positions') }}">
+  <div class="row-between mb-2">
+    <span class="xs fw-600 soft">NORTH ↑</span>
+    <span class="xs soft">Grid: {{ grid_rows }} rows × {{ grid_cols }} cols</span>
+  </div>
+
+  <div class="map-grid" id="mapGrid" style="grid-template-columns: repeat({{ grid_cols }}, minmax(120px, 1fr))">
+    {% for r in range(grid_rows) %}
+      {% for c in range(grid_cols) %}
+        {% set p = cell_map.get((r, c)) %}
+        <div class="map-cell" data-row="{{ r }}" data-col="{{ c }}">
+          {% if p %}
+            <a class="map-plot {{ p.state|lower }}"
+               href="{{ url_for('plots.detail', plot_id=p.plot_id) }}"
+               draggable="false"
+               data-plot-id="{{ p.plot_id }}"
+               title="Plot {{ p.code }} — {{ p.state }} · {{ p.size_sqm }} m² · {{ p.sun_exposure }} sun">
+              <div class="row-between">
+                <span class="map-plot-code">{{ p.code }}</span>
+                <span class="xs fw-600">{% if p.sun_exposure == 'full' %}☀{% elif p.sun_exposure == 'partial' %}⛅{% else %}☁{% endif %}</span>
+              </div>
+              <div class="xs muted">{{ p.zone }} · {{ p.size_sqm }} m²</div>
+              <div class="row-between mt-1">
+                <span class="xs fw-600">{{ p.state }}</span>
+                {% if p.water_access %}<span class="xs" title="Water access">💧</span>{% endif %}
+              </div>
+            </a>
+          {% endif %}
+          <span class="map-coord">{{ r }},{{ c }}</span>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+<p class="small muted mt-2" id="mapSaveStatus"></p>
+{% else %}
+<div class="empty-state">
+  <h3>No plots on the map yet</h3>
+  <p>Add plots from the Status board (or generate the 12 sample beds) to populate the interactive map.</p>
+  <a class="btn" href="{{ url_for('plots.board') }}">Go to Status board</a>
+</div>
+{% endif %}
+{% endblock %}

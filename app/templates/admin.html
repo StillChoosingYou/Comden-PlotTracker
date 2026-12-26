@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Admin Command Center · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Command center</h1>
+    <p class="page-head-sub">Review all pending plot requests, monitor open issues, and manage garden operations.</p>
+  </div>
+  <div class="row">
+    <a class="btn secondary" href="{{ url_for('tools.audit_view') }}">Audit Log</a>
+    <a class="btn secondary" href="{{ url_for('tools.users_view') }}">Users</a>
+    <a class="btn soft" href="{{ url_for('tools.reports_view') }}">Reports &amp; CSV</a>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi k-pending">
+    <span class="kpi-label">Pending Requests</span>
+    <span class="kpi-val">{{ pending|length }}</span>
+    <span class="kpi-note">Needs approval</span>
+  </div>
+  <div class="kpi k-occupied">
+    <span class="kpi-label">Open Tickets</span>
+    <span class="kpi-val">{{ counts.open_tix }}</span>
+    <span class="kpi-note">Issues &amp; disputes</span>
+  </div>
+  <div class="kpi k-avail">
+    <span class="kpi-label">Active Crops</span>
+    <span class="kpi-val">{{ counts.active_crops }}</span>
+    <span class="kpi-note">Currently growing</span>
+  </div>
+  <div class="kpi k-brand">
+    <span class="kpi-label">Members</span>
+    <span class="kpi-val">{{ counts.users_cnt }}</span>
+    <span class="kpi-note">{{ counts.waitlist_cnt }} on waitlist</span>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Pending plot approvals</h2>
+    <span class="badge pending">{{ pending|length }} waiting</span>
+  </div>
+
+  {% if pending %}
+  <div class="card card-flush">
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Plot</th><th>Gardener</th><th>Requested dates</th><th>Conflict check</th><th>Decision</th></tr>
+        </thead>
+        <tbody>
+          {% for a in pending %}
+          <tr>
+            <td>
+              <a class="fw-600" href="{{ url_for('plots.detail', plot_id=a.plot_id) }}">{{ a.plot_code }}</a>
+              <div class="xs muted">{{ a.zone }}</div>
+            </td>
+            <td><strong>{{ a.full_name }}</strong><div class="xs muted">{{ a.email }}</div></td>
+            <td class="small">{{ a.start_date }} → {{ a.end_date or 'open' }}</td>
+            <td>
+              {% if a.overlaps %}<span class="badge warn">Overlaps another</span>
+              {% else %}<span class="badge available">Clear</span>{% endif %}
+            </td>
+            <td>
+              <div class="row">
+                <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='approve') }}" style="margin:0">
+                  {{ token() }}<input type="hidden" name="next" value="{{ url_for('tools.admin_hub') }}">
+                  <button class="btn-sm" type="submit">Approve</button>
+                </form>
+                <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='reject') }}" style="margin:0">
+                  {{ token() }}<input type="hidden" name="next" value="{{ url_for('tools.admin_hub') }}">
+                  <button class="btn-sm danger" type="submit">Reject</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="card card-alt"><p class="small muted mb-0">All caught up! No pending plot requests right now.</p></div>
+  {% endif %}
+</section>
+
+<div class="two-col-even section">
+  <div>
+    <div class="section-head">
+      <h2>Open tickets</h2>
+      <a class="small" href="{{ url_for('tools.tickets_view') }}">View all →</a>
+    </div>
+    {% for t in open_tickets %}
+    <div class="card card-tight">
+      <div class="row-between">
+        <strong>#{{ t.ticket_id }} {{ t.subject }}</strong>
+        <span class="badge {{ t.priority }}">{{ t.priority }}</span>
+      </div>
+      <p class="xs muted mt-1 mb-0">{{ t.category|capitalize }}{% if t.plot_code %} · Plot {{ t.plot_code }}{% endif %} · {{ t.reporter_name }}</p>
+    </div>
+    {% else %}
+    <div class="card card-alt"><p class="small muted mb-0">No open tickets.</p></div>
+    {% endfor %}
+  </div>
+
+  <div>
+    <div class="section-head">
+      <h2>Recent audit activity</h2>
+      <a class="small" href="{{ url_for('tools.audit_view') }}">Full log →</a>
+    </div>
+    <div class="card card-flush">
+      <table>
+        <tbody>
+          {% for e in recent_audit %}
+          <tr>
+            <td class="small">
+              <strong>{{ e.actor_name or 'System' }}</strong>
+              <span class="muted">{{ e.action }}</span>
+              <span class="badge">{{ e.table_name }} #{{ e.record_id }}</span>
+            </td>
+            <td class="xs soft" style="white-space:nowrap;text-align:right">{{ e.changed_at|manila_dt }}</td>
+          </tr>
+          {% else %}
+          <tr><td class="small muted">No audit records yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

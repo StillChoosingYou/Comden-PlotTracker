@@ -18,7 +18,7 @@ def app():
     app = create_app({"DATABASE_URL": URL, "SECRET_KEY": "test", "TESTING": True})
     with app.app_context():
         db.get_db().execute(
-            "DROP TABLE IF EXISTS audit_log, planting_log, assignment, plot, users CASCADE"
+            "DROP TABLE IF EXISTS reminder, ticket, waitlist, audit_log, planting_log, assignment, plot, users CASCADE"
         )
         db.migrate()
     return app
@@ -135,3 +135,51 @@ def test_bad_input_is_handled(app, admin):
     assert post(admin, "/plots", code="B1", size_sqm="abc", sun_exposure="full").status_code == 200
     assert post(admin, "/plots/1/apply", start_date="nope").status_code == 200
     assert sql("SELECT count(*) FROM plot")[0][0] == 2
+
+
+def test_new_features_and_privacy(app, admin):
+    alice = user(app, "alice@x.test")
+    bob = user(app, "bob@x.test")
+    now = today()
+
+    # Public pages work without auth and leak no names
+    assert app.test_client().get("/").status_code == 200
+    assert app.test_client().get("/map").status_code == 200
+    assert app.test_client().get("/crops").status_code == 200
+    assert app.test_client().get("/plots/1/qr").status_code == 200
+    qr_res = app.test_client().get("/plots/1/qr?format=svg")
+    assert qr_res.status_code == 200 and b"<svg" in qr_res.data
+    assert app.test_client().get("/plots/qr-sheet").status_code == 200
+
+    # Waitlist
+    post(alice, "/plots/1/waitlist", notes="Spring bed")
+    assert b"alice" not in app.test_client().get("/").data
+    assert b"alice" not in bob.get("/waitlist").data
+    assert b"A1" in alice.get("/waitlist").data
+
+    # Tickets & privacy
+    post(alice, "/tickets", plot_id="1", category="water", priority="high", subject="Leaky tap")
+    assert b"Leaky tap" in alice.get("/tickets").data
+    assert b"Leaky tap" not in bob.get("/tickets").data
+    assert b"Leaky tap" in admin.get("/tickets").data
+    tid = sql("SELECT max(ticket_id) FROM ticket")[0][0]
+    post(admin, f"/tickets/{tid}/update", status="resolved", resolution="Replaced gasket")
+    assert sql("SELECT status FROM ticket WHERE ticket_id = %s", (tid,))[0][0] == "resolved"
+
+    # Reminders
+    post(alice, "/reminders", title="Water seedlings", due_date=now.isoformat(), kind="watering", plot_id="1")
+    assert b"Water seedlings" in alice.get("/reminders").data
+    rid = sql("SELECT max(reminder_id) FROM reminder")[0][0]
+    assert post(bob, f"/reminders/{rid}/toggle").status_code == 403
+    post(alice, f"/reminders/{rid}/toggle")
+    assert sql("SELECT is_done FROM reminder WHERE reminder_id = %s", (rid,))[0][0] is True
+
+    # Admin pages & CSV exports blocked for gardeners
+    for path in ("/admin", "/admin/audit", "/admin/users", "/reports", "/reports/export/plots.csv"):
+        assert alice.get(path).status_code == 403
+        assert admin.get(path).status_code == 200
+
+    # Bulk & sample plot creation
+    assert post(admin, "/plots/seed").status_code == 200
+    assert sql("SELECT count(*) FROM plot")[0][0] >= 12
+    assert b"alice" not in app.test_client().get("/map").data

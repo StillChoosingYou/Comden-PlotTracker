@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Crop Rotation Advisor · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Botanical Knowledge Base</span>
+    <h1>Crop Rotation Advisor</h1>
+    <p class="page-head-sub">Keep garden soil fertile and reduce pests by cycling crop families each season. Plan harvests and find matching available plots.</p>
+  </div>
+  <a class="btn secondary" href="{{ url_for('plots.board') }}">Browse plots</a>
+</div>
+
+<!-- 4-Step Rotation Cycle Visual -->
+<h2 class="mb-2">The 4-season rotation cycle</h2>
+<div class="cycle-strip">
+  <div class="cycle-step" style="border-top:4px solid #2d8a56">
+    <span class="cycle-num">Step 1 · Soil builder</span>
+    <h3 class="mt-1 mb-1">Legumes</h3>
+    <p class="xs muted mb-0">Sitaw, munggo, beans fix atmospheric nitrogen into root nodules.</p>
+  </div>
+  <div class="cycle-step" style="border-top:4px solid #1e7e6c">
+    <span class="cycle-num">Step 2 · Heavy feeder</span>
+    <h3 class="mt-1 mb-1">Leafy &amp; Brassicas</h3>
+    <p class="xs muted mb-0">Pechay, mustasa, cabbage soak up fresh nitrogen for lush leaves.</p>
+  </div>
+  <div class="cycle-step" style="border-top:4px solid #c2492a">
+    <span class="cycle-num">Step 3 · Fruiting</span>
+    <h3 class="mt-1 mb-1">Nightshades / Gourds</h3>
+    <p class="xs muted mb-0">Tomato, eggplant, squash draw phosphorus and potassium.</p>
+  </div>
+  <div class="cycle-step" style="border-top:4px solid #6f4e9e">
+    <span class="cycle-num">Step 4 · Soil rest</span>
+    <h3 class="mt-1 mb-1">Roots &amp; Alliums</h3>
+    <p class="xs muted mb-0">Onion, garlic, radish loosen soil and deter pests before Step 1.</p>
+  </div>
+</div>
+
+<!-- Interactive Harvest Date Calculator -->
+<div class="card mb-3">
+  <h2 class="mb-1">Harvest date estimator</h2>
+  <p class="small muted mb-2">Pick a crop group and planting date to calculate an estimated harvest window.</p>
+  <div class="form-grid" id="harvestCalc">
+    <label>Crop group
+      <select id="calcGroup">
+        {% for grp in groups %}
+          <option value="{{ grp.key }}" data-min="{{ grp.days[0] }}" data-max="{{ grp.days[1] }}" data-sun="{{ grp.sun|join(', ') }}">{{ grp.label }} ({{ grp.days[0] }}–{{ grp.days[1] }} days)</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Planting date
+      <input type="date" id="calcDate" value="{{ today }}">
+    </label>
+    <div style="display:flex;flex-direction:column;justify-content:center;padding:8px 12px;border-radius:10px;background:var(--brand-soft)">
+      <span class="xs fw-600 soft">ESTIMATED HARVEST WINDOW</span>
+      <strong id="calcOutput" style="color:var(--brand)">—</strong>
+    </div>
+  </div>
+</div>
+
+<!-- Crop Group Cards -->
+<div class="crop-grid">
+  {% for grp in groups %}
+  <article class="crop-card" style="border-top-color:{{ grp.color }}">
+    <div class="row-between">
+      <div>
+        <h3 style="margin:0">{{ grp.label }}</h3>
+        <span class="xs muted">{{ grp.family }} · {{ grp.role }}</span>
+      </div>
+      <span class="badge">{{ grp.days[0] }}–{{ grp.days[1] }}d</span>
+    </div>
+
+    <div>
+      <div class="xs fw-600 soft mb-1">COMMON CROPS</div>
+      <div class="row" style="gap:5px">
+        {% for ex in grp.examples %}<span class="spec-pill">{{ ex }}</span>{% endfor %}
+      </div>
+    </div>
+
+    <div class="two-col-even" style="gap:10px">
+      <div style="padding:8px 10px;border-radius:8px;background:var(--avail-bg);border:1px solid var(--avail-line)">
+        <div class="xs fw-600" style="color:var(--avail)">Good companions</div>
+        <div class="xs mt-1">{{ grp.companions|join(', ') }}</div>
+      </div>
+      <div style="padding:8px 10px;border-radius:8px;background:var(--danger-bg);border:1px solid var(--danger-line)">
+        <div class="xs fw-600" style="color:var(--danger)">Avoid near</div>
+        <div class="xs mt-1">{{ grp.avoid|join(', ') }}</div>
+      </div>
+    </div>
+
+    <p class="xs muted mb-0"><strong>Tip:</strong> {{ grp.tip }}</p>
+
+    <div class="pt-1" style="border-top:1px solid var(--line);padding-top:10px;margin-top:auto">
+      <div class="xs fw-600 soft mb-1">SUN: {{ grp.sun|join(' / ')|upper }}</div>
+      {% set matches = [] %}
+      {% for s in grp.sun %}
+        {% for p in available_by_sun[s] %}
+          {% if p not in matches %}{% set _ = matches.append(p) %}{% endif %}
+        {% endfor %}
+      {% endfor %}
+      {% if matches %}
+        <div class="row" style="gap:5px">
+          <span class="xs muted">Available plots:</span>
+          {% for p in matches[:5] %}
+            <a class="badge available" style="text-decoration:none" href="{{ url_for('plots.detail', plot_id=p.plot_id) }}">{{ p.code }}</a>
+          {% endfor %}
+          {% if matches|length > 5 %}<span class="xs muted">+{{ matches|length - 5 }} more</span>{% endif %}
+        </div>
+      {% else %}
+        <span class="xs soft">No matching available plots right now.</span>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

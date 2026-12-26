@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}Reminders · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Personal Schedule</span>
+    <h1>Reminders &amp; harvest alerts</h1>
+    <p class="page-head-sub">Manage watering, inspection, and renewal reminders alongside automatic harvest date alerts from your planting logs.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div>
+    <h2 class="mb-2">Custom reminders</h2>
+    {% for r in reminders %}
+    {% set overdue = not r.is_done and r.due_date < today %}
+    <div class="card card-tight" style="{% if r.is_done %}opacity:.6{% elif overdue %}border-left:4px solid var(--danger){% endif %}">
+      <div class="row-between">
+        <div>
+          <strong style="{% if r.is_done %}text-decoration:line-through{% endif %}">{{ r.title }}</strong>
+          <div class="xs muted mt-1">
+            Due: {{ r.due_date }} · {{ r.kind|capitalize }}
+            {% if r.plot_code %} · <a href="{{ url_for('plots.detail', plot_id=r.plot_id) }}">Plot {{ r.plot_code }}</a>{% endif %}
+          </div>
+        </div>
+        <div class="row">
+          {% if overdue %}<span class="badge danger">Overdue</span>{% elif r.due_date == today and not r.is_done %}<span class="badge warn">Today</span>{% endif %}
+          <form method="post" action="{{ url_for('tools.toggle_reminder', reminder_id=r.reminder_id) }}" style="margin:0">
+            {{ token() }}
+            <button type="submit" class="btn-sm {{ 'secondary' if r.is_done else 'soft' }}">{{ 'Reopen' if r.is_done else 'Done' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('tools.delete_reminder', reminder_id=r.reminder_id) }}" style="margin:0">
+            {{ token() }}
+            <button type="submit" class="btn-sm danger">×</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="card card-alt"><p class="small muted mb-0">No custom reminders yet. Add one on the right to stay ahead of watering and plot renewals.</p></div>
+    {% endfor %}
+
+    <section class="section">
+      <h2 class="mb-2">Upcoming harvests (auto-detected)</h2>
+      {% if harvests %}
+      <div class="card card-flush">
+        <table>
+          <thead><tr><th>Crop</th><th>Plot</th><th>Expected harvest</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for h in harvests %}
+            {% set days_left = (h.harvest_due - today).days %}
+            <tr>
+              <td><strong>{{ h.crop_name }}</strong></td>
+              <td><a href="{{ url_for('plots.detail', plot_id=h.plot_id) }}">{{ h.plot_code }}</a></td>
+              <td class="small">{{ h.harvest_due }}</td>
+              <td>
+                {% if days_left < 0 %}<span class="badge danger">{{ -days_left }}d overdue</span>
+                {% elif days_left == 0 %}<span class="badge warn">Due today</span>
+                {% elif days_left <= 7 %}<span class="badge warn">In {{ days_left }}d</span>
+                {% else %}<span class="badge available">In {{ days_left }}d</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card card-alt"><p class="small muted mb-0">Add expected harvest dates in your planting logs to see live countdowns here.</p></div>
+      {% endif %}
+    </section>
+
+    {% if expiring %}
+    <section class="section">
+      <h2 class="mb-2">Assignments ending within 30 days</h2>
+      {% for e in expiring %}
+      <div class="card card-tight row-between">
+        <span><strong>Plot {{ e.plot_code }}</strong> · Ends {{ e.end_date }}</span>
+        <a class="btn btn-sm soft" href="{{ url_for('plots.detail', plot_id=e.plot_id) }}">Open plot</a>
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+
+  <aside>
+    <div class="card">
+      <h3 class="mb-2">Add a reminder</h3>
+      <form method="post" action="{{ url_for('tools.create_reminder') }}" class="stack">
+        {{ token() }}
+        <label>Title <input name="title" placeholder="Fertilize Plot A1, check drip line..." required></label>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <label>Due date <input type="date" name="due_date" value="{{ today }}" required></label>
+          <label>Type
+            <select name="kind">
+              <option value="task">Task</option>
+              <option value="watering">Watering</option>
+              <option value="harvest">Harvest</option>
+              <option value="renewal">Renewal</option>
+              <option value="inspection">Inspection</option>
+            </select>
+          </label>
+        </div>
+        <label>Plot (optional)
+          <select name="plot_id">
+            <option value="">General</option>
+            {% for p in plots %}<option value="{{ p.plot_id }}">{{ p.code }}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Save reminder</button>
+      </form>
+    </div>
+  </aside>
+</div>
+{% endblock %}

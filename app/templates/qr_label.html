@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}QR Label · Plot {{ plot.code }}{% endblock %}
+{% block content %}
+<div class="no-print row-between mb-3" style="max-width:420px;margin-inline:auto">
+  <a class="btn secondary btn-sm" href="{{ url_for('plots.detail', plot_id=plot.plot_id) }}">← Back to Plot {{ plot.code }}</a>
+  <div class="row">
+    <a class="btn soft btn-sm" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id, format='svg') }}" download="plot-{{ plot.code }}.svg">Download SVG</a>
+    <button type="button" class="btn btn-sm" onclick="window.print()">Print label</button>
+  </div>
+</div>
+
+<div class="qr-label-card" style="max-width:340px;margin:16px auto;padding:28px">
+  <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1e5631">Comden PlotTracker</div>
+  <h3 style="font-size:36px;margin:6px 0 4px">Plot {{ plot.code }}</h3>
+  <div class="meta">{{ plot.zone }} · {{ plot.size_sqm }} m² · {{ plot.sun_exposure|capitalize }} sun</div>
+  <div style="display:inline-block;padding:12px;border:1px solid #dce3d5;border-radius:12px;background:#fff">
+    {{ qr_svg|safe }}
+  </div>
+  <p style="font-size:12px;color:#556659;margin:12px 0 0">Scan to check plot availability, request dates, or record plantings.</p>
+  <p class="mono" style="font-size:10px;color:#728375;margin:6px 0 0;word-break:break-all">{{ plot_url }}</p>
+</div>
+{% endblock %}
