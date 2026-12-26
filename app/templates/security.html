@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Account Security · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head" data-reveal>
+  <div>
+    <span class="eyebrow">Security Center</span>
+    <h1>Account security</h1>
+    <p class="page-head-sub">Manage your password, review sign-in activity, and verify your active session protections.</p>
+  </div>
+  <a class="btn secondary" href="{{ url_for('plots.board') }}">← Status board</a>
+</div>
+
+<section class="kpi-grid" data-reveal-group>
+  <div class="kpi k-avail">
+    <span class="kpi-label">Account Role</span>
+    <span class="kpi-val" style="font-size:22px;text-transform:capitalize">{{ g.user.role }}</span>
+    <span class="kpi-note">{{ g.user.email }}</span>
+  </div>
+  <div class="kpi k-brand">
+    <span class="kpi-label">CSRF Protection</span>
+    <span class="kpi-val" style="font-size:22px">Active</span>
+    <span class="kpi-note">Token rotated on sign-in</span>
+  </div>
+  <div class="kpi k-occupied">
+    <span class="kpi-label">Brute-Force Shield</span>
+    <span class="kpi-val" style="font-size:22px">5 tries</span>
+    <span class="kpi-note">15-minute lockout window</span>
+  </div>
+  <div class="kpi k-pending">
+    <span class="kpi-label">Last Sign-in</span>
+    <span class="kpi-val" style="font-size:17px">{{ g.user.last_login_at|manila_dt if g.user.get('last_login_at') else 'This session' }}</span>
+    <span class="kpi-note">HttpOnly · SameSite=Lax</span>
+  </div>
+</section>
+
+<div class="two-col" data-reveal-group>
+  <div class="card">
+    <div class="row-between mb-2">
+      <div>
+        <h2 style="margin:0">Change password</h2>
+        <p class="small muted mb-0">Updating your password refreshes your session and logs the event.</p>
+      </div>
+      <span class="sec-shield-badge" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </span>
+    </div>
+
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Current password
+        <span class="pw-wrap">
+          <input type="password" id="curPw" name="current_password" autocomplete="current-password" required>
+          <button type="button" class="pw-toggle" data-toggle-pw="curPw">Show</button>
+        </span>
+      </label>
+      <label>New password
+        <span class="pw-wrap">
+          <input type="password" id="newPw" name="new_password" autocomplete="new-password" minlength="8" data-strength-input="secStrength" required>
+          <button type="button" class="pw-toggle" data-toggle-pw="newPw">Show</button>
+        </span>
+        <div class="pw-strength" id="secStrength" aria-live="polite">
+          <div class="pw-strength-track"><span></span></div>
+          <div class="pw-strength-meta">
+            <span class="pw-strength-label">Minimum 8 characters</span>
+            <span class="pw-strength-checks">
+              <span data-check="len">8+ chars</span>
+              <span data-check="case">A–Z</span>
+              <span data-check="num">0–9</span>
+              <span data-check="sym">!@#</span>
+            </span>
+          </div>
+        </div>
+      </label>
+      <label>Confirm new password
+        <span class="pw-wrap">
+          <input type="password" id="confPw" name="confirm_password" autocomplete="new-password" minlength="8" required>
+          <button type="button" class="pw-toggle" data-toggle-pw="confPw">Show</button>
+        </span>
+      </label>
+      <div class="row">
+        <button type="submit">Update password</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card card-flush">
+    <div style="padding:18px 18px 10px">
+      <h2 style="margin:0">Recent security activity</h2>
+      <p class="xs muted mb-0">Sign-ins, sign-outs, and password updates for your account.</p>
+    </div>
+    <table>
+      <thead><tr><th>Event</th><th style="text-align:right">When (Manila)</th></tr></thead>
+      <tbody>
+        {% for item in activity %}
+        <tr>
+          <td>
+            <span class="badge {% if item.action in ('login_success', 'password_changed', 'registered') %}available{% elif item.action in ('login_failed', 'login_locked') %}danger{% else %}info{% endif %}">
+              {{ item.action.replace('_', ' ')|capitalize }}
+            </span>
+          </td>
+          <td class="xs soft" style="text-align:right;white-space:nowrap">{{ item.changed_at|manila_dt }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="small muted">No security events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

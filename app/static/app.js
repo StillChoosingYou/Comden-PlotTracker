@@ -1,6 +1,48 @@
-/* Comden PlotTracker — Interactive UI helpers (progressive enhancement) */
+/* Comden PlotTracker — Interactive UI & Motion helpers (progressive enhancement) */
 (() => {
   const csrf = document.body.dataset.csrf || "";
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- Helper: smooth modal close ----
+  const closeDialogSmooth = (dialog) => {
+    if (!dialog || !dialog.open) return;
+    if (reducedMotion) {
+      dialog.close();
+      return;
+    }
+    dialog.classList.add("is-closing");
+    setTimeout(() => {
+      dialog.classList.remove("is-closing");
+      if (dialog.open) dialog.close();
+    }, 200);
+  };
+
+  // ---- Route progress bar ----
+  const progressBar = document.getElementById("routeProgress");
+  const startProgress = () => {
+    if (!progressBar || reducedMotion) return;
+    progressBar.classList.remove("is-done");
+    progressBar.classList.add("is-loading");
+  };
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    const link = e.target.closest("a[href]");
+    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+    if (link.hasAttribute("data-open-login")) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("javascript:")) return;
+    try {
+      const url = new URL(link.href, window.location.origin);
+      if (url.origin === window.location.origin && url.href !== window.location.href) {
+        startProgress();
+      }
+    } catch (_) {}
+  });
+  window.addEventListener("pageshow", () => {
+    if (!progressBar) return;
+    progressBar.classList.remove("is-loading");
+    progressBar.classList.remove("is-done");
+  });
 
   // ---- Theme toggle ----
   const themeBtn = document.getElementById("themeToggle");
@@ -22,6 +64,46 @@
     });
   }
 
+  // ---- Flash toast auto-dismiss (pause on hover) ----
+  document.querySelectorAll("[data-toast]").forEach((toast) => {
+    let remaining = 6000;
+    let timerId = null;
+    let startedAt = Date.now();
+    const isError = toast.classList.contains("error");
+
+    const dismiss = () => {
+      if (toast.classList.contains("is-leaving")) return;
+      if (timerId) clearTimeout(timerId);
+      if (reducedMotion) {
+        toast.remove();
+        return;
+      }
+      toast.classList.add("is-leaving");
+      setTimeout(() => toast.remove(), 220);
+    };
+
+    toast.querySelector(".flash-close")?.addEventListener("click", dismiss);
+
+    // Keep error toasts visible until dismissed manually for readability
+    if (!isError) {
+      const start = () => {
+        startedAt = Date.now();
+        timerId = setTimeout(dismiss, remaining);
+      };
+      toast.addEventListener("mouseenter", () => {
+        if (timerId) {
+          clearTimeout(timerId);
+          remaining = Math.max(800, remaining - (Date.now() - startedAt));
+        }
+      });
+      toast.addEventListener("mouseleave", start);
+      start();
+    } else {
+      const timerEl = toast.querySelector(".flash-timer");
+      if (timerEl) timerEl.remove();
+    }
+  });
+
   // ---- Password visibility toggle ----
   document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -30,8 +112,135 @@
       const show = input.type === "password";
       input.type = show ? "text" : "password";
       btn.textContent = show ? "Hide" : "Show";
+      btn.setAttribute("aria-pressed", String(show));
     });
   });
+
+  // ---- Password strength meter ----
+  document.querySelectorAll("[data-strength-input]").forEach((input) => {
+    const meter = document.getElementById(input.dataset.strengthInput);
+    if (!meter) return;
+    const bar = meter.querySelector(".pw-strength-track > span");
+    const label = meter.querySelector(".pw-strength-label");
+    const checks = {
+      len: meter.querySelector('[data-check="len"]'),
+      case: meter.querySelector('[data-check="case"]'),
+      num: meter.querySelector('[data-check="num"]'),
+      sym: meter.querySelector('[data-check="sym"]'),
+    };
+    const update = () => {
+      const v = input.value || "";
+      const hasLen = v.length >= 8;
+      const hasCase = /[a-z]/.test(v) && /[A-Z]/.test(v);
+      const hasNum = /\d/.test(v);
+      const hasSym = /[^A-Za-z0-9]/.test(v);
+      const score = (hasLen ? 1 : 0) + (hasCase ? 1 : 0) + (hasNum ? 1 : 0) + (hasSym ? 1 : 0);
+
+      checks.len?.classList.toggle("ok", hasLen);
+      checks.case?.classList.toggle("ok", hasCase);
+      checks.num?.classList.toggle("ok", hasNum);
+      checks.sym?.classList.toggle("ok", hasSym);
+
+      const states = [
+        { w: "0%", c: "var(--danger)", t: "Minimum 8 characters" },
+        { w: "25%", c: "var(--danger)", t: "Weak password" },
+        { w: "50%", c: "var(--pending)", t: "Fair password" },
+        { w: "75%", c: "var(--occupied)", t: "Good password" },
+        { w: "100%", c: "var(--avail)", t: "Strong password" },
+      ];
+      const st = v ? states[score] : states[0];
+      if (bar) {
+        bar.style.width = st.w;
+        bar.style.backgroundColor = st.c;
+      }
+      if (label) label.textContent = st.t;
+    };
+    input.addEventListener("input", update);
+    update();
+  });
+
+  // ---- Form submit loading spinner (prevents double submits) ----
+  document.querySelectorAll("form[data-loading-text]").forEach((form) => {
+    form.addEventListener("submit", () => {
+      if (!form.checkValidity()) return;
+      const btn = form.querySelector('button[type="submit"], button:not([type])');
+      if (!btn || btn.disabled) return;
+      startProgress();
+      btn.disabled = true;
+      const spinner = document.createElement("span");
+      spinner.className = "btn-spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      btn.replaceChildren(spinner, document.createTextNode(" " + form.dataset.loadingText));
+    });
+  });
+
+  // ---- Scroll reveal animations ----
+  const revealTargets = document.querySelectorAll("[data-reveal]");
+  if (revealTargets.length) {
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((el) => el.classList.add("is-in"));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-in");
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      );
+      revealTargets.forEach((el) => io.observe(el));
+    }
+  }
+
+  // ---- Animated KPI count-up numbers ----
+  const countEls = document.querySelectorAll("[data-count]");
+  if (countEls.length && !reducedMotion) {
+    countEls.forEach((el) => {
+      const target = parseFloat(el.dataset.count);
+      if (!Number.isFinite(target) || target === 0) return;
+      const decimals = parseInt(el.dataset.decimals || "0", 10);
+      const suffix = el.dataset.suffix || "";
+      const duration = 620;
+      const startTime = performance.now();
+      const tick = (now) => {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = target * eased;
+        el.textContent = (decimals ? val.toFixed(decimals) : String(Math.round(val))) + suffix;
+        if (t < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          el.textContent = (decimals ? target.toFixed(decimals) : String(Math.round(target))) + suffix;
+        }
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  // ---- Quick Security Login Modal ----
+  const loginModal = document.getElementById("loginModal");
+  if (loginModal) {
+    const closeLogin = document.getElementById("loginModalClose");
+    document.querySelectorAll("[data-open-login]").forEach((trigger) => {
+      trigger.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        loginModal.showModal();
+        loginModal.querySelector('input[name="email"]')?.focus();
+      });
+    });
+    closeLogin?.addEventListener("click", () => closeDialogSmooth(loginModal));
+    loginModal.addEventListener("click", (e) => {
+      if (e.target === loginModal) closeDialogSmooth(loginModal);
+    });
+    loginModal.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeDialogSmooth(loginModal);
+    });
+  }
 
   // ---- Shared QR Modal ----
   const qrModal = document.getElementById("qrModal");
@@ -61,9 +270,13 @@
       });
     });
 
-    closeBtn?.addEventListener("click", () => qrModal.close());
+    closeBtn?.addEventListener("click", () => closeDialogSmooth(qrModal));
     qrModal.addEventListener("click", (e) => {
-      if (e.target === qrModal) qrModal.close();
+      if (e.target === qrModal) closeDialogSmooth(qrModal);
+    });
+    qrModal.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeDialogSmooth(qrModal);
     });
   }
 
@@ -83,7 +296,7 @@
     const stateOrder = { available: 0, pending: 1, occupied: 2, maintenance: 3 };
     let activeStatus = "all";
 
-    const applyFilters = () => {
+    const applyFilters = (animate = true) => {
       const q = (search?.value || "").trim().toLowerCase();
       const sun = sunSel?.value || "all";
       const zone = zoneSel?.value || "all";
@@ -110,7 +323,14 @@
       cards.forEach((el) => {
         const show = matches(el);
         el.classList.toggle("hidden", !show);
-        if (show) visible++;
+        if (show) {
+          visible++;
+          if (animate && !reducedMotion) {
+            el.classList.remove("is-filtered-in");
+            void el.offsetWidth;
+            el.classList.add("is-filtered-in");
+          }
+        }
       });
 
       const tbody = tableWrap.querySelector("tbody");
@@ -128,14 +348,14 @@
         chips.forEach((c) => c.classList.remove("active"));
         chip.classList.add("active");
         activeStatus = chip.dataset.filter;
-        applyFilters();
+        applyFilters(true);
       });
     });
 
-    search?.addEventListener("input", applyFilters);
-    sunSel?.addEventListener("change", applyFilters);
-    zoneSel?.addEventListener("change", applyFilters);
-    sortSel?.addEventListener("change", applyFilters);
+    search?.addEventListener("input", () => applyFilters(false));
+    sunSel?.addEventListener("change", () => applyFilters(true));
+    zoneSel?.addEventListener("change", () => applyFilters(true));
+    sortSel?.addEventListener("change", () => applyFilters(true));
 
     resetBtn?.addEventListener("click", () => {
       if (search) search.value = "";
@@ -143,7 +363,7 @@
       if (zoneSel) zoneSel.value = "all";
       activeStatus = "all";
       chips.forEach((c) => c.classList.toggle("active", c.dataset.filter === "all"));
-      applyFilters();
+      applyFilters(true);
     });
 
     viewBtns.forEach((btn) => {
@@ -195,11 +415,11 @@
       dragged = plot;
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", plot.dataset.plotId);
-      setTimeout(() => { plot.style.opacity = "0.5"; }, 0);
+      setTimeout(() => { plot.classList.add("is-dragging"); }, 0);
     });
 
     mapBoard.addEventListener("dragend", () => {
-      if (dragged) dragged.style.opacity = "";
+      if (dragged) dragged.classList.remove("is-dragging");
       dragged = null;
       mapBoard.querySelectorAll(".map-cell.drag-over").forEach((c) => c.classList.remove("drag-over"));
     });
@@ -249,6 +469,11 @@
           mapStatus.textContent = data.ok
             ? `Saved layout for ${data.updated} plot(s).`
             : "Could not save layout.";
+          if (!reducedMotion) {
+            mapStatus.classList.remove("calc-pop");
+            void mapStatus.offsetWidth;
+            mapStatus.classList.add("calc-pop");
+          }
         }
       } catch (_) {
         if (mapStatus) mapStatus.textContent = "Network error while saving layout.";
@@ -276,6 +501,11 @@
         return copy.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
       };
       calcOut.textContent = `${addDays(base, minD)} – ${addDays(base, maxD)}`;
+      if (!reducedMotion) {
+        calcOut.classList.remove("calc-pop");
+        void calcOut.offsetWidth;
+        calcOut.classList.add("calc-pop");
+      }
     };
     calcGroup.addEventListener("change", updateCalc);
     calcDate.addEventListener("change", updateCalc);

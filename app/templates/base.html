@@ -15,6 +15,7 @@
   </script>
 </head>
 <body data-csrf="{{ csrf_token() }}">
+  <div class="route-progress" id="routeProgress" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="{{ url_for('plots.board') }}">
@@ -66,17 +67,17 @@
         </button>
 
         {% if g.get('user') %}
-          <div class="user-chip" title="{{ g.user.email }}">
+          <a class="user-chip" href="{{ url_for('auth.security') }}" title="Account security ({{ g.user.email }})" style="text-decoration:none">
             <span class="avatar" aria-hidden="true">{{ g.user.full_name[:1] }}</span>
             <span class="user-name-text">{{ g.user.full_name }}</span>
             <span class="role-tag">{{ g.user.role }}</span>
-          </div>
+          </a>
           <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn-nav-outline" type="submit">Log out</button>
           </form>
         {% else %}
-          <a class="btn-nav-outline" href="{{ url_for('auth.login') }}">Log in</a>
+          <a class="btn-nav-outline" href="{{ url_for('auth.login') }}" data-open-login>Log in</a>
           <a class="btn-nav-solid" href="{{ url_for('auth.register') }}">Register</a>
         {% endif %}
 
@@ -96,6 +97,7 @@
         <a class="nav-link" href="{{ url_for('tools.waitlist_view') }}">Waitlist</a>
         <a class="nav-link" href="{{ url_for('tools.tickets_view') }}">Tickets</a>
         <a class="nav-link" href="{{ url_for('tools.reminders_view') }}">Reminders</a>
+        <a class="nav-link" href="{{ url_for('auth.security') }}">Account Security</a>
         {% if g.user.role == 'admin' %}
           <a class="nav-link" href="{{ url_for('tools.admin_hub') }}">Admin Command Center</a>
           <a class="nav-link" href="{{ url_for('tools.reports_view') }}">Reports & CSV</a>
@@ -109,9 +111,10 @@
       {% if messages %}
         <div class="flash-stack" role="status" aria-live="polite">
           {% for category, message in messages %}
-            <div class="flash {{ category }}">
-              <span>{{ message }}</span>
-              <button type="button" class="flash-close" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button>
+            <div class="flash {{ category }}" data-toast>
+              <span class="flash-text">{{ message }}</span>
+              <button type="button" class="flash-close" aria-label="Dismiss">×</button>
+              <span class="flash-timer" aria-hidden="true"></span>
             </div>
           {% endfor %}
         </div>
@@ -143,6 +146,53 @@
       </div>
     </div>
   </dialog>
+
+  {% if not g.get('user') %}
+  <!-- Quick Security Login Modal -->
+  <dialog class="modal modal-login" id="loginModal" aria-labelledby="loginModalTitle">
+    <div class="modal-head">
+      <div class="row" style="gap:8px">
+        <span class="sec-shield-badge sm" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </span>
+        <strong id="loginModalTitle">Secure Sign In</strong>
+      </div>
+      <button type="button" class="flash-close" id="loginModalClose" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body" style="text-align:left">
+      <p class="small muted mb-2">Sign in to request plots, record plantings, join waitlists, or manage the garden.</p>
+      <form method="post" action="{{ url_for('auth.login') }}" class="stack" data-loading-text="Signing in...">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+        <label>Email address
+          <input type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+        </label>
+        <label>Password
+          <span class="pw-wrap">
+            <input type="password" id="modalPw" name="password" placeholder="Your password" autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" data-toggle-pw="modalPw">Show</button>
+          </span>
+        </label>
+        <label class="checkbox-row small muted">
+          <input type="checkbox" name="remember" value="1"> Keep me signed in
+        </label>
+        <button type="submit" class="btn-lg btn-shimmer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          Sign in securely
+        </button>
+      </form>
+      <div class="row-between xs muted mt-2">
+        <span class="row" style="gap:5px"><span class="sec-pulse-dot" aria-hidden="true"></span> CSRF &amp; rate-limit protected</span>
+        <a href="{{ url_for('auth.register') }}">Need an account?</a>
+      </div>
+    </div>
+  </dialog>
+  {% endif %}
 
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
   {% block scripts %}{% endblock %}

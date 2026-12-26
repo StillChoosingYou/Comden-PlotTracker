@@ -1,3 +1,5 @@
+import secrets
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 import psycopg
@@ -8,12 +10,97 @@ from . import db
 
 bp = Blueprint("auth", __name__)
 
+MAX_FAILED_ATTEMPTS = 5
+LOCKOUT_MINUTES = 15
+
+# Dummy hash so unknown emails take roughly the same verification time as real accounts.
+_DUMMY_HASH = generate_password_hash("comden-timing-equalizer-placeholder")
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return (forwarded or request.remote_addr or "")[:64]
+
+
+def _safe_next(raw):
+    value = (raw or "").strip()
+    if value.startswith("/") and not value.startswith("//") and "\\" not in value:
+        return value
+    return url_for("plots.board")
+
+
+def _locked_until(email, ip):
+    """Return remaining lockout minutes if rate-limited, else 0."""
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=LOCKOUT_MINUTES)
+    try:
+        row = db.one(
+            """
+            SELECT count(*) AS cnt, min(attempted_at) AS oldest
+            FROM login_attempt
+            WHERE email = %s AND ip_address = %s AND attempted_at >= %s
+            """,
+            (email, ip, cutoff),
+        )
+    except psycopg.errors.UndefinedTable:
+        return 0
+    if not row or row["cnt"] < MAX_FAILED_ATTEMPTS:
+        return 0
+    release_at = row["oldest"] + timedelta(minutes=LOCKOUT_MINUTES)
+    remaining = (release_at - datetime.now(timezone.utc)).total_seconds()
+    return max(1, int((remaining + 59) // 60)) if remaining > 0 else 0
+
+
+def _failed_count(email, ip):
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=LOCKOUT_MINUTES)
+    try:
+        row = db.one(
+            "SELECT count(*) AS cnt FROM login_attempt"
+            " WHERE email = %s AND ip_address = %s AND attempted_at >= %s",
+            (email, ip, cutoff),
+        )
+        return row["cnt"] if row else 0
+    except psycopg.errors.UndefinedTable:
+        return 0
+
+
+def _record_failure(email, ip):
+    try:
+        db.get_db().execute(
+            "INSERT INTO login_attempt (email, ip_address) VALUES (%s, %s)",
+            (email, ip),
+        )
+        # Opportunistic cleanup of stale records
+        cutoff = datetime.now(timezone.utc) - timedelta(days=1)
+        db.get_db().execute("DELETE FROM login_attempt WHERE attempted_at < %s", (cutoff,))
+    except psycopg.errors.UndefinedTable:
+        pass
+
+
+def _clear_failures(email, ip):
+    try:
+        db.get_db().execute(
+            "DELETE FROM login_attempt WHERE email = %s AND ip_address = %s",
+            (email, ip),
+        )
+    except psycopg.errors.UndefinedTable:
+        pass
+
+
+def _touch_last_login(user_id):
+    try:
+        db.get_db().execute(
+            "UPDATE users SET last_login_at = now() WHERE user_id = %s",
+            (user_id,),
+        )
+    except psycopg.errors.UndefinedColumn:
+        pass
+
 
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
-            return redirect(url_for("auth.login"))
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
         return view(*args, **kwargs)
 
     return wrapped
@@ -30,19 +117,23 @@ def admin_required(view):
     return wrapped
 
 
-def sign_in(user_id):
+def sign_in(user_id, remember=False):
     session.clear()
+    session.permanent = bool(remember)
     session["user_id"] = user_id
+    session["csrf_token"] = secrets.token_hex(16)
 
 
 @bp.route("/register", methods=["GET", "POST"])
 def register():
+    if g.get("user") and request.method == "GET":
+        return redirect(url_for("plots.board"))
     if request.method == "POST":
         name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         if not name or "@" not in email or len(password) < 8:
-            flash("Enter a name, a valid email and a password of 8+ characters.")
+            flash("Enter a name, a valid email and a password of 8+ characters.", "error")
         else:
             try:
                 user = db.one(
@@ -51,28 +142,141 @@ def register():
                     (name, email, generate_password_hash(password)),
                 )
             except psycopg.errors.UniqueViolation:
-                flash("That email is already registered.")
+                flash("That email is already registered.", "warning")
             else:
+                db.audit(user["user_id"], "users", user["user_id"], "registered")
+                _touch_last_login(user["user_id"])
                 sign_in(user["user_id"])
+                flash("Account created. Welcome to Comden PlotTracker!", "success")
                 return redirect(url_for("plots.board"))
-    return render_template("auth.html", register=True)
+    return render_template("auth.html", register=True, next_url=request.args.get("next", ""))
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
+    next_url = request.form.get("next") or request.args.get("next", "")
+    if g.get("user") and request.method == "GET":
+        return redirect(_safe_next(next_url))
+    auth_error = False
+    locked_mins = 0
+    prefill_email = ""
+
     if request.method == "POST":
-        user = db.one(
-            "SELECT * FROM users WHERE email = %s",
-            (request.form.get("email", "").strip().lower(),),
-        )
-        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
-            sign_in(user["user_id"])
-            return redirect(url_for("plots.board"))
-        flash("Wrong email or password.")
-    return render_template("auth.html", register=False)
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        remember = request.form.get("remember") in ("1", "on", "true")
+        ip = _client_ip()
+        prefill_email = email
+
+        locked_mins = _locked_until(email, ip)
+        if locked_mins:
+            auth_error = True
+            flash(
+                f"Too many failed attempts. Please wait {locked_mins} minute(s) before trying again.",
+                "error",
+            )
+            return render_template(
+                "auth.html",
+                register=False,
+                next_url=next_url,
+                auth_error=True,
+                locked_mins=locked_mins,
+                prefill_email=prefill_email,
+            )
+
+        user = db.one("SELECT * FROM users WHERE email = %s", (email,))
+        pw_hash = user["password_hash"] if user else _DUMMY_HASH
+        valid = check_password_hash(pw_hash, password)
+
+        if user and valid:
+            _clear_failures(email, ip)
+            _touch_last_login(user["user_id"])
+            sign_in(user["user_id"], remember=remember)
+            db.audit(user["user_id"], "users", user["user_id"], "login_success")
+            flash(f"Signed in as {user['full_name']}.", "success")
+            return redirect(_safe_next(next_url))
+
+        auth_error = True
+        _record_failure(email, ip)
+        fails = _failed_count(email, ip)
+        remaining = max(0, MAX_FAILED_ATTEMPTS - fails)
+        if user:
+            action = "login_locked" if remaining == 0 else "login_failed"
+            db.audit(user["user_id"], "users", user["user_id"], action)
+        if remaining == 0:
+            locked_mins = LOCKOUT_MINUTES
+            flash(
+                f"Account sign-in temporarily locked for {LOCKOUT_MINUTES} minutes due to repeated failed attempts.",
+                "error",
+            )
+        elif remaining <= 2:
+            flash(
+                f"Invalid email or password. {remaining} attempt(s) remaining before temporary lockout.",
+                "error",
+            )
+        else:
+            flash("Invalid email or password.", "error")
+
+    return render_template(
+        "auth.html",
+        register=False,
+        next_url=next_url,
+        auth_error=auth_error,
+        locked_mins=locked_mins,
+        prefill_email=prefill_email,
+    )
 
 
 @bp.post("/logout")
 def logout():
+    uid = session.get("user_id")
+    if uid:
+        db.audit(uid, "users", uid, "logout")
     session.clear()
+    flash("You have been securely signed out.", "info")
     return redirect(url_for("plots.board"))
+
+
+@bp.route("/security", methods=["GET", "POST"])
+@login_required
+def security():
+    if request.method == "POST":
+        current_pw = request.form.get("current_password", "")
+        new_pw = request.form.get("new_password", "")
+        confirm_pw = request.form.get("confirm_password", "")
+        if not check_password_hash(g.user["password_hash"], current_pw):
+            flash("Current password is incorrect.", "error")
+        elif len(new_pw) < 8:
+            flash("New password must be at least 8 characters.", "warning")
+        elif new_pw != confirm_pw:
+            flash("New password and confirmation do not match.", "warning")
+        elif check_password_hash(g.user["password_hash"], new_pw):
+            flash("Choose a different password from your current one.", "warning")
+        else:
+            new_hash = generate_password_hash(new_pw)
+            try:
+                db.get_db().execute(
+                    "UPDATE users SET password_hash = %s, password_updated_at = now() WHERE user_id = %s",
+                    (new_hash, g.user["user_id"]),
+                )
+            except psycopg.errors.UndefinedColumn:
+                db.get_db().execute(
+                    "UPDATE users SET password_hash = %s WHERE user_id = %s",
+                    (new_hash, g.user["user_id"]),
+                )
+            db.audit(g.user["user_id"], "users", g.user["user_id"], "password_changed")
+            sign_in(g.user["user_id"])
+            flash("Password updated and session refreshed.", "success")
+            return redirect(url_for("auth.security"))
+
+    activity = db.query(
+        """
+        SELECT action, changed_at
+        FROM audit_log
+        WHERE actor_id = %s AND table_name = 'users' AND record_id = %s
+        ORDER BY changed_at DESC
+        LIMIT 12
+        """,
+        (g.user["user_id"], g.user["user_id"]),
+    )
+    return render_template("security.html", activity=activity)

@@ -15,25 +15,25 @@
   </div>
 </div>
 
-<section class="kpi-grid">
+<section class="kpi-grid" data-reveal-group>
   <div class="kpi k-pending">
     <span class="kpi-label">Pending Requests</span>
-    <span class="kpi-val">{{ pending|length }}</span>
+    <span class="kpi-val" data-count="{{ pending|length }}">{{ pending|length }}</span>
     <span class="kpi-note">Needs approval</span>
   </div>
   <div class="kpi k-occupied">
     <span class="kpi-label">Open Tickets</span>
-    <span class="kpi-val">{{ counts.open_tix }}</span>
+    <span class="kpi-val" data-count="{{ counts.open_tix }}">{{ counts.open_tix }}</span>
     <span class="kpi-note">Issues &amp; disputes</span>
   </div>
   <div class="kpi k-avail">
     <span class="kpi-label">Active Crops</span>
-    <span class="kpi-val">{{ counts.active_crops }}</span>
+    <span class="kpi-val" data-count="{{ counts.active_crops }}">{{ counts.active_crops }}</span>
     <span class="kpi-note">Currently growing</span>
   </div>
   <div class="kpi k-brand">
     <span class="kpi-label">Members</span>
-    <span class="kpi-val">{{ counts.users_cnt }}</span>
+    <span class="kpi-val" data-count="{{ counts.users_cnt }}">{{ counts.users_cnt }}</span>
     <span class="kpi-note">{{ counts.waitlist_cnt }} on waitlist</span>
   </div>
 </section>

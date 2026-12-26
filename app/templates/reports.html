@@ -26,25 +26,25 @@
   </div>
 </div>
 
-<section class="kpi-grid">
+<section class="kpi-grid" data-reveal-group>
   <div class="kpi k-brand">
     <span class="kpi-label">Utilization</span>
-    <span class="kpi-val">{{ stats.util_pct }}%</span>
+    <span class="kpi-val" data-count="{{ stats.util_pct }}" data-suffix="%">{{ stats.util_pct }}%</span>
     <span class="kpi-note">{{ stats.counts.Occupied }} of {{ stats.total - stats.counts.Maintenance }} usable</span>
   </div>
   <div class="kpi k-avail">
     <span class="kpi-label">Total Plantings</span>
-    <span class="kpi-val">{{ crop_totals.total }}</span>
+    <span class="kpi-val" data-count="{{ crop_totals.total }}">{{ crop_totals.total }}</span>
     <span class="kpi-note">{{ crop_totals.growing }} growing · {{ crop_totals.harvested }} harvested</span>
   </div>
   <div class="kpi k-occupied">
     <span class="kpi-label">Recorded Yield</span>
-    <span class="kpi-val">{{ "%.1f"|format(crop_totals.yield_kg) }} kg</span>
+    <span class="kpi-val" data-count="{{ crop_totals.yield_kg }}" data-decimals="1" data-suffix=" kg">{{ "%.1f"|format(crop_totals.yield_kg) }} kg</span>
     <span class="kpi-note">Across harvested logs</span>
   </div>
   <div class="kpi k-pending">
     <span class="kpi-label">Tickets</span>
-    <span class="kpi-val">{{ ticket_totals.total }}</span>
+    <span class="kpi-val" data-count="{{ ticket_totals.total }}">{{ ticket_totals.total }}</span>
     <span class="kpi-note">{{ ticket_totals.open_cnt }} open · {{ ticket_totals.done_cnt }} resolved</span>
   </div>
 </section>

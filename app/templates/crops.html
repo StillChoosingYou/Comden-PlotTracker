@@ -12,7 +12,7 @@
 
 <!-- 4-Step Rotation Cycle Visual -->
 <h2 class="mb-2">The 4-season rotation cycle</h2>
-<div class="cycle-strip">
+<div class="cycle-strip" data-reveal-group>
   <div class="cycle-step" style="border-top:4px solid #2d8a56">
     <span class="cycle-num">Step 1 · Soil builder</span>
     <h3 class="mt-1 mb-1">Legumes</h3>
@@ -58,7 +58,7 @@
 </div>
 
 <!-- Crop Group Cards -->
-<div class="crop-grid">
+<div class="crop-grid" data-reveal-group>
   {% for grp in groups %}
   <article class="crop-card" style="border-top-color:{{ grp.color }}">
     <div class="row-between">

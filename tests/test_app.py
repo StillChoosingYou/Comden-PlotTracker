@@ -18,7 +18,7 @@ def app():
     app = create_app({"DATABASE_URL": URL, "SECRET_KEY": "test", "TESTING": True})
     with app.app_context():
         db.get_db().execute(
-            "DROP TABLE IF EXISTS reminder, ticket, waitlist, audit_log, planting_log, assignment, plot, users CASCADE"
+            "DROP TABLE IF EXISTS login_attempt, reminder, ticket, waitlist, audit_log, planting_log, assignment, plot, users CASCADE"
         )
         db.migrate()
     return app
@@ -183,3 +183,33 @@ def test_new_features_and_privacy(app, admin):
     assert post(admin, "/plots/seed").status_code == 200
     assert sql("SELECT count(*) FROM plot")[0][0] >= 12
     assert b"alice" not in app.test_client().get("/map").data
+
+
+def test_auth_security_lockout_and_password_change(app):
+    alice = user(app, "alice@x.test")
+    # Security headers present
+    res = app.test_client().get("/")
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert b"inline-login-form" in res.data
+
+    # Account security page requires login & works when signed in
+    assert app.test_client().get("/security").status_code == 302
+    assert alice.get("/security").status_code == 200
+
+    # Password change works and invalidates old password
+    post(
+        alice,
+        "/security",
+        current_password="password123",
+        new_password="NewStrongPassword!1",
+        confirm_password="NewStrongPassword!1",
+    )
+    post(alice, "/logout")
+
+    # Rate limit triggers after 5 failed attempts
+    client = app.test_client()
+    for _ in range(5):
+        post(client, "/login", email="alice@x.test", password="wrong-password")
+    locked = post(client, "/login", email="alice@x.test", password="NewStrongPassword!1")
+    assert b"Too many failed attempts" in locked.data

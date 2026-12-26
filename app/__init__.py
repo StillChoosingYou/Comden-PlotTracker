@@ -19,6 +19,7 @@ def create_app(config=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
     )
     app.config.update(config or {})
     if not app.config["SECRET_KEY"] or not app.config["DATABASE_URL"]:
@@ -90,6 +91,14 @@ def create_app(config=None):
         if value.tzinfo is None:
             return value.strftime("%Y-%m-%d %H:%M")
         return value.astimezone(MANILA).strftime("%b %d, %Y · %I:%M %p")
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        return response
 
     @app.errorhandler(400)
     @app.errorhandler(403)
