@@ -1016,20 +1016,46 @@ details.inline-details > .inline-body {
 .auth-features { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 .auth-features li { display: flex; align-items: center; gap: 10px; color: rgb(255 255 255 / 0.92); }
 .auth-form-pane { padding: 36px 32px; display: flex; flex-direction: column; justify-content: center; }
-.pw-wrap { position: relative; }
+.pw-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.pw-wrap input {
+  display: block;
+  width: 100%;
+  padding-right: 64px;
+}
+/* Hide Edge/IE native password reveal & clear buttons so they never overlap .pw-toggle */
+.pw-wrap input::-ms-reveal,
+.pw-wrap input::-ms-clear {
+  display: none;
+}
 .pw-toggle {
   position: absolute;
-  right: 8px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 2;
   background: transparent;
   color: var(--text-muted);
   border: 0;
-  padding: 4px 6px;
+  border-radius: 6px;
+  padding: 5px 8px;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
 }
-.pw-toggle:hover { background: var(--surface-alt); color: var(--text); transform: translateY(-50%); }
+.pw-toggle:hover:not(:disabled) {
+  background: var(--surface-alt);
+  color: var(--text);
+  transform: translateY(-50%);
+  box-shadow: none;
+}
+.pw-toggle:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.95);
+}
 
 /* ---------------- Interactive Garden Map ---------------- */
 
@@ -1544,8 +1570,8 @@ dialog.modal::backdrop {
   .badge.danger { animation: danger-glow 2.6s ease-in-out 2; }
 
   /* Buttons tactile feedback & shimmer */
-  button:hover:not(:disabled), .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-xs); }
-  button:active:not(:disabled), .btn:active { transform: scale(0.97); }
+  button:hover:not(:disabled):not(.pw-toggle):not(.flash-close), .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-xs); }
+  button:active:not(:disabled):not(.pw-toggle):not(.flash-close), .btn:active { transform: scale(0.97); }
   .btn-shimmer:hover::after { transform: translateX(120%); transition: transform 650ms var(--ease-out); }
   .chip.active { animation: chip-pop 220ms var(--ease-spring) both; }
 
@@ -1638,8 +1664,9 @@ dialog.modal::backdrop {
   /* Harvest calculator update pop */
   .calc-pop { animation: filter-pop 280ms var(--ease-spring) both; }
 
-  /* Form focus subtle lift */
+  /* Form focus subtle lift (keep password input steady so Show/Hide stays centered) */
   input:focus, select:focus, textarea:focus { transform: translateY(-1px); }
+  .pw-wrap input:focus { transform: none; }
 }
 
 @keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
