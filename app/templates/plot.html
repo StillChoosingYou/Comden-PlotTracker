@@ -97,12 +97,12 @@
               {{ token() }}<button class="btn-sm" type="submit">Approve</button>
             </form>
             <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='reject') }}" style="margin:0">
-              {{ token() }}<button class="btn-sm danger" type="submit">Reject</button>
+              {{ token() }}<button class="btn-sm danger" type="submit" onclick="return confirm('Reject this request?')">Reject</button>
             </form>
           {% endif %}
           {% if a.status in ('pending', 'approved') %}
             <form method="post" action="{{ url_for('plots.release', assignment_id=a.assignment_id) }}" style="margin:0">
-              {{ token() }}<button class="btn-sm secondary" type="submit">Release</button>
+              {{ token() }}<button class="btn-sm secondary" type="submit" onclick="return confirm('Release this assignment or request?')">Release</button>
             </form>
           {% endif %}
         </div>

@@ -3,10 +3,12 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import click
+import psycopg
 from flask import Flask, abort, g, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import db
+from .web import password_stamp
 
 MANILA = timezone(timedelta(hours=8))
 
@@ -20,6 +22,7 @@ def create_app(config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        MAX_CONTENT_LENGTH=256 * 1024,
     )
     app.config.update(config or {})
     if not app.config["SECRET_KEY"] or not app.config["DATABASE_URL"]:
@@ -37,10 +40,14 @@ def create_app(config=None):
 
     @app.before_request
     def load_user_and_check_csrf():
-        if request.endpoint == "static":
+        g.user = None
+        if request.endpoint in ("static", "health"):
             return
         uid = session.get("user_id")
         g.user = db.one("SELECT * FROM users WHERE user_id = %s", (uid,)) if uid else None
+        if g.user and session.get("pw") != password_stamp(g.user["password_hash"]):
+            session.clear()
+            g.user = None
         g.nav_badges = {"admin_pending": 0, "admin_tickets": 0, "reminders": 0}
         if g.user:
             now = datetime.now(MANILA).date()
@@ -105,6 +112,31 @@ def create_app(config=None):
     @app.errorhandler(404)
     def error_page(error):
         return render_template("error.html", error=error), error.code
+
+    @app.get("/health")
+    def health():
+        db.one("SELECT 1")
+        return {"status": "ok"}
+
+    def plain_error(code, title, message):
+        # Standalone page: must render even when the database is unreachable.
+        return render_template("fallback.html", title=title, message=message), code
+
+    @app.errorhandler(psycopg.OperationalError)
+    def database_down(error):
+        app.logger.error("Database unavailable: %s", type(error).__name__)
+        return plain_error(503, "Service temporarily unavailable",
+                           "We cannot reach the garden records right now. Please try again shortly.")
+
+    @app.errorhandler(psycopg.DataError)
+    def bad_data(_error):
+        return plain_error(400, "That value was not accepted",
+                           "Go back, check the numbers and text you entered, and try again.")
+
+    @app.errorhandler(500)
+    def server_error(_error):
+        return plain_error(500, "Something went wrong",
+                           "Your last action may not have been saved. Please check and try again.")
 
     @app.cli.command("init-db")
     def init_db():

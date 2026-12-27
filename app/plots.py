@@ -6,6 +6,7 @@ from flask import Blueprint, Response, abort, flash, g, redirect, render_templat
 
 from . import crops, db, qr
 from .auth import admin_required, login_required
+from .web import safe_next
 
 bp = Blueprint("plots", __name__)
 
@@ -42,7 +43,10 @@ def form_int(name, default=None):
     raw = request.form.get(name, "").strip()
     if not raw:
         return default
-    return int(raw)
+    value = int(raw)
+    if not 0 <= value <= 999:
+        raise ValueError("Out of range")
+    return value
 
 
 def form_decimal(name, required=False):
@@ -52,8 +56,8 @@ def form_decimal(name, required=False):
             raise ValueError("Missing decimal")
         return None
     val = Decimal(raw)
-    if val < 0:
-        raise ValueError("Must be non-negative")
+    if not val.is_finite() or not 0 <= val <= Decimal("99999.99"):
+        raise ValueError("Out of range")
     return val
 
 
@@ -116,6 +120,11 @@ def summarize_plots(plots):
     }
 
 
+@bp.get("/help")
+def help_page():
+    return render_template("help.html")
+
+
 @bp.get("/")
 def board():
     now = today()
@@ -139,13 +148,14 @@ def add_plot():
             raise ValueError
         row_pos = form_int("row_pos")
         col_pos = form_int("col_pos")
+        size = form_decimal("size_sqm", required=True)
         row = db.one(
             "INSERT INTO plot (code, size_sqm, sun_exposure, zone, row_pos, col_pos,"
             " soil_type, water_access, notes)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING plot_id",
             (
                 code,
-                request.form.get("size_sqm"),
+                size,
                 request.form.get("sun_exposure"),
                 zone,
                 row_pos,
@@ -157,7 +167,7 @@ def add_plot():
         )
     except psycopg.errors.UniqueViolation:
         flash("That plot code already exists.", "warning")
-    except (ValueError, psycopg.DataError, psycopg.IntegrityError):
+    except (ValueError, InvalidOperation, psycopg.DataError, psycopg.IntegrityError):
         flash("Enter a code, a size above zero and a sun exposure.", "error")
     else:
         db.audit(g.user["user_id"], "plot", row["plot_id"], "created")
@@ -244,13 +254,14 @@ def edit_plot(plot_id):
             raise ValueError
         row_pos = form_int("row_pos")
         col_pos = form_int("col_pos")
+        size = form_decimal("size_sqm", required=True)
         db.get_db().execute(
             "UPDATE plot SET code = %s, size_sqm = %s, sun_exposure = %s, zone = %s,"
             " row_pos = %s, col_pos = %s, soil_type = %s, water_access = %s, notes = %s"
             " WHERE plot_id = %s",
             (
                 code,
-                request.form.get("size_sqm"),
+                size,
                 request.form.get("sun_exposure"),
                 zone,
                 row_pos,
@@ -263,7 +274,7 @@ def edit_plot(plot_id):
         )
     except psycopg.errors.UniqueViolation:
         flash("Another plot already uses that code.", "warning")
-    except (ValueError, psycopg.DataError, psycopg.IntegrityError):
+    except (ValueError, InvalidOperation, psycopg.DataError, psycopg.IntegrityError):
         flash("Check plot code, size, and coordinates.", "error")
     else:
         db.audit(g.user["user_id"], "plot", plot_id, "updated")
@@ -279,11 +290,12 @@ def delete_plot(plot_id):
     if has_assign:
         flash("Cannot delete a plot that has assignment history. Mark it for maintenance instead.", "warning")
         return back(plot_id)
-    db.get_db().execute("DELETE FROM waitlist WHERE plot_id = %s", (plot_id,))
-    db.get_db().execute("UPDATE ticket SET plot_id = NULL WHERE plot_id = %s", (plot_id,))
-    db.get_db().execute("UPDATE reminder SET plot_id = NULL WHERE plot_id = %s", (plot_id,))
-    db.get_db().execute("DELETE FROM plot WHERE plot_id = %s", (plot_id,))
-    db.audit(g.user["user_id"], "plot", plot_id, "deleted")
+    with db.get_db().transaction():
+        db.get_db().execute("DELETE FROM waitlist WHERE plot_id = %s", (plot_id,))
+        db.get_db().execute("UPDATE ticket SET plot_id = NULL WHERE plot_id = %s", (plot_id,))
+        db.get_db().execute("UPDATE reminder SET plot_id = NULL WHERE plot_id = %s", (plot_id,))
+        db.get_db().execute("DELETE FROM plot WHERE plot_id = %s", (plot_id,))
+        db.audit(g.user["user_id"], "plot", plot_id, "deleted")
     flash(f"Plot {plot['code']} deleted.", "info")
     return redirect(url_for("plots.board"))
 
@@ -508,7 +520,7 @@ def decide(assignment_id, decision):
     status = "approved" if decision == "approve" else "rejected"
     if status == "approved" and get_plot(a["plot_id"])["condition"] == "maintenance":
         flash("This plot is under maintenance.", "warning")
-        return redirect(request.form.get("next") or url_for("plots.detail", plot_id=a["plot_id"]))
+        return redirect(safe_next(request.form.get("next"), url_for("plots.detail", plot_id=a["plot_id"])))
     try:
         with db.get_db().transaction():
             row = db.one(
@@ -518,6 +530,12 @@ def decide(assignment_id, decision):
             )
             if row:
                 db.audit(g.user["user_id"], "assignment", assignment_id, status)
+                if status == "approved":
+                    db.get_db().execute(
+                        "UPDATE waitlist SET status = 'fulfilled' WHERE plot_id = %s"
+                        " AND user_id = %s AND status IN ('waiting', 'notified')",
+                        (a["plot_id"], a["user_id"]),
+                    )
     except (psycopg.errors.ExclusionViolation, psycopg.errors.DeadlockDetected):
         flash("Conflict: the plot is already assigned for some of those dates.", "error")
     else:
@@ -525,10 +543,7 @@ def decide(assignment_id, decision):
             f"Request {status}." if row else "That request was already handled.",
             "success" if (row and status == "approved") else "info",
         )
-    nxt = request.form.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return back(a["plot_id"])
+    return redirect(safe_next(request.form.get("next"), url_for("plots.detail", plot_id=a["plot_id"])))
 
 
 @bp.post("/assignments/<int:assignment_id>/release")
@@ -625,8 +640,13 @@ def update_log(log_id):
     except (ValueError, InvalidOperation):
         flash("Enter a valid harvest date and non-negative yield (kg).", "error")
         return back(log["plot_id"])
-    if status == "harvested" and not harvested_on:
-        harvested_on = today()
+    if status == "harvested":
+        harvested_on = harvested_on or today()
+        if not log["planted_on"] <= harvested_on <= today():
+            flash("The harvest date must be between the planting date and today.", "warning")
+            return back(log["plot_id"])
+    else:
+        harvested_on = yield_kg = None
     db.get_db().execute(
         "UPDATE planting_log SET status = %s, harvested_on = %s, yield_kg = %s, notes = %s"
         " WHERE log_id = %s",

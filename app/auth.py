@@ -7,6 +7,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
+from .web import password_stamp, safe_next
 
 bp = Blueprint("auth", __name__)
 
@@ -20,13 +21,6 @@ _DUMMY_HASH = generate_password_hash("comden-timing-equalizer-placeholder")
 def _client_ip():
     forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
     return (forwarded or request.remote_addr or "")[:64]
-
-
-def _safe_next(raw):
-    value = (raw or "").strip()
-    if value.startswith("/") and not value.startswith("//") and "\\" not in value:
-        return value
-    return url_for("plots.board")
 
 
 def _locked_until(email, ip):
@@ -117,10 +111,11 @@ def admin_required(view):
     return wrapped
 
 
-def sign_in(user_id, remember=False):
+def sign_in(user_id, password_hash, remember=False):
     session.clear()
     session.permanent = bool(remember)
     session["user_id"] = user_id
+    session["pw"] = password_stamp(password_hash)
     session["csrf_token"] = secrets.token_hex(16)
 
 
@@ -138,7 +133,7 @@ def register():
             try:
                 user = db.one(
                     "INSERT INTO users (full_name, email, password_hash)"
-                    " VALUES (%s, %s, %s) RETURNING user_id",
+                    " VALUES (%s, %s, %s) RETURNING user_id, password_hash",
                     (name, email, generate_password_hash(password)),
                 )
             except psycopg.errors.UniqueViolation:
@@ -146,7 +141,7 @@ def register():
             else:
                 db.audit(user["user_id"], "users", user["user_id"], "registered")
                 _touch_last_login(user["user_id"])
-                sign_in(user["user_id"])
+                sign_in(user["user_id"], user["password_hash"])
                 flash("Account created. Welcome to Comden PlotTracker!", "success")
                 return redirect(url_for("plots.board"))
     return render_template("auth.html", register=True, next_url=request.args.get("next", ""))
@@ -156,7 +151,7 @@ def register():
 def login():
     next_url = request.form.get("next") or request.args.get("next", "")
     if g.get("user") and request.method == "GET":
-        return redirect(_safe_next(next_url))
+        return redirect(safe_next(next_url))
     auth_error = False
     locked_mins = 0
     prefill_email = ""
@@ -191,10 +186,10 @@ def login():
         if user and valid:
             _clear_failures(email, ip)
             _touch_last_login(user["user_id"])
-            sign_in(user["user_id"], remember=remember)
+            sign_in(user["user_id"], user["password_hash"], remember=remember)
             db.audit(user["user_id"], "users", user["user_id"], "login_success")
             flash(f"Signed in as {user['full_name']}.", "success")
-            return redirect(_safe_next(next_url))
+            return redirect(safe_next(next_url))
 
         auth_error = True
         _record_failure(email, ip)
@@ -265,7 +260,7 @@ def security():
                     (new_hash, g.user["user_id"]),
                 )
             db.audit(g.user["user_id"], "users", g.user["user_id"], "password_changed")
-            sign_in(g.user["user_id"])
+            sign_in(g.user["user_id"], new_hash, remember=session.permanent)
             flash("Password updated and session refreshed.", "success")
             return redirect(url_for("auth.security"))
 

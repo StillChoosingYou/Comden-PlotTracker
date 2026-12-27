@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Comden PlotTracker{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+  <meta name="theme-color" content="#2f6b3c">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script>
     try {
@@ -16,6 +19,7 @@
   </script>
 </head>
 <body data-csrf="{{ csrf_token() }}">
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="route-progress" id="routeProgress" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
@@ -94,6 +98,10 @@
       <a class="nav-link" href="{{ url_for('plots.board') }}">Status board</a>
       <a class="nav-link" href="{{ url_for('tools.garden_map') }}">Garden Map</a>
       <a class="nav-link" href="{{ url_for('tools.crops_guide') }}">Crop Rotation Advisor</a>
+      <a class="nav-link" href="{{ url_for('plots.help_page') }}">Help</a>
+      {% if not g.get('user') %}
+        <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
       {% if g.get('user') %}
         <a class="nav-link" href="{{ url_for('tools.waitlist_view') }}">Waitlist</a>
         <a class="nav-link" href="{{ url_for('tools.tickets_view') }}">Tickets</a>
@@ -107,7 +115,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="flash-stack" role="status" aria-live="polite">
@@ -128,6 +136,7 @@
   <footer class="site-footer">
     <div class="site-footer-inner">
       <span><strong>Comden PlotTracker</strong> · Community Garden Management</span>
+      <span><a href="{{ url_for('plots.help_page') }}">Help &amp; how it works</a></span>
       <span>Public board protects gardener privacy · Asia/Manila time ({{ manila_today() }})</span>
     </div>
   </footer>

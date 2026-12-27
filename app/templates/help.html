@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Help · Comden PlotTracker{% endblock %}
+{% block content %}
+<h1>How it works</h1>
+<div class="card">
+  <h2>Get a plot</h2>
+  <ol>
+    <li>Register or log in.</li>
+    <li>Open an available plot on the status board and send a request.</li>
+    <li>Wait for an admin to approve it. The plot then shows as Occupied.</li>
+    <li>Record what you plant, and update it when you harvest.</li>
+  </ol>
+</div>
+<div class="card">
+  <h2>What the colours mean</h2>
+  <p><span class="badge dot available">Available</span> You can request it.</p>
+  <p><span class="badge dot pending">Pending</span> A request is waiting for review.</p>
+  <p><span class="badge dot occupied">Occupied</span> Someone is assigned today. You can join the waitlist.</p>
+  <p><span class="badge dot maintenance">Maintenance</span> Requests are paused.</p>
+</div>
+<div class="card">
+  <h2>Problems and disputes</h2>
+  <p>Open the plot and choose "Report an issue or dispute". Only you and the admins can read your report.</p>
+  <h2>Your privacy</h2>
+  <p>The public status board and map never show gardener names.</p>
+</div>
+{% endblock %}
