@@ -44,6 +44,9 @@
     progressBar.classList.remove("is-done");
   });
 
+  // ---- Tell screen readers which page is current ----
+  document.querySelectorAll(".nav-link.active").forEach((a) => a.setAttribute("aria-current", "page"));
+
   // ---- Theme toggle ----
   const themeBtn = document.getElementById("themeToggle");
   if (themeBtn) {

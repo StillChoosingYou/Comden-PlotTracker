@@ -20,8 +20,19 @@ from flask import (
 from . import crops, db
 from .auth import admin_required, login_required
 from .plots import fetch_board_plots, form_date, get_plot, summarize_plots, today
+from .web import safe_next
 
 bp = Blueprint("tools", __name__)
+
+
+def _form_plot_id():
+    """Optional plot reference from a form; 404 if it names no real plot."""
+    raw = request.form.get("plot_id", "").strip()
+    if not raw:
+        return None
+    if not (raw.isascii() and raw.isdigit()):
+        abort(400)
+    return get_plot(int(raw))["plot_id"]
 
 
 def _safe_csv_cell(value):
@@ -40,17 +51,23 @@ def garden_map():
     stats = summarize_plots(plots)
 
     # Auto-place any plots without row_pos/col_pos into a neat 4-column layout.
-    occupied_coords = {
-        (p["row_pos"], p["col_pos"])
-        for p in plots
-        if p["row_pos"] is not None and p["col_pos"] is not None
-    }
     placed = []
     auto_r, auto_c = 0, 0
     max_r, max_c = 2, 3
+    # Saved positions that are unique keep their cell; the rest are auto-placed.
+    used = set()
     for p in plots:
         item = dict(p)
-        if item["row_pos"] is None or item["col_pos"] is None:
+        spot = (item["row_pos"], item["col_pos"])
+        if spot in used or None in spot or not (0 <= spot[0] <= 200 and 0 <= spot[1] <= 20):
+            item["row_pos"] = item["col_pos"] = None
+        else:
+            used.add(spot)
+        placed.append(item)
+
+    occupied_coords = set(used)
+    for item in placed:
+        if item["row_pos"] is None:
             while (auto_r, auto_c) in occupied_coords:
                 auto_c += 1
                 if auto_c >= 4:
@@ -61,10 +78,9 @@ def garden_map():
             occupied_coords.add((auto_r, auto_c))
         max_r = max(max_r, item["row_pos"])
         max_c = max(max_c, item["col_pos"])
-        placed.append(item)
 
-    grid_rows = max(3, min(12, max_r + 2))
-    grid_cols = max(4, min(10, max_c + 2))
+    grid_rows = max(3, max_r + 2)
+    grid_cols = max(4, min(21, max_c + 2))
     cell_map = {(p["row_pos"], p["col_pos"]): p for p in placed}
     return render_template(
         "map.html",
@@ -80,7 +96,7 @@ def garden_map():
 @admin_required
 def save_map_positions():
     data = request.get_json(silent=True) or {}
-    positions = data.get("positions", [])
+    positions = data.get("positions", []) if isinstance(data, dict) else None
     if not isinstance(positions, list):
         return jsonify({"ok": False, "error": "Invalid payload"}), 400
     updated = 0
@@ -172,10 +188,7 @@ def join_waitlist(plot_id):
     )
     db.audit(g.user["user_id"], "waitlist", row["waitlist_id"], "joined")
     flash(f"Added to the waitlist for Plot {plot['code']}.", "success")
-    nxt = request.form.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return redirect(url_for("plots.detail", plot_id=plot_id))
+    return redirect(safe_next(request.form.get("next"), url_for("plots.detail", plot_id=plot_id)))
 
 
 @bp.post("/waitlist/<int:waitlist_id>/status")
@@ -188,16 +201,24 @@ def update_waitlist(waitlist_id):
     if g.user["role"] != "admin":
         if w["user_id"] != g.user["user_id"] or new_status != "cancelled":
             abort(403)
-    db.get_db().execute(
-        "UPDATE waitlist SET status = %s WHERE waitlist_id = %s",
-        (new_status, waitlist_id),
-    )
-    db.audit(g.user["user_id"], "waitlist", waitlist_id, new_status)
+    with db.get_db().transaction():
+        changed = db.one(
+            "UPDATE waitlist SET status = %s WHERE waitlist_id = %s AND status <> %s"
+            " RETURNING user_id, plot_id",
+            (new_status, waitlist_id, new_status),
+        )
+        if changed and new_status == "notified":
+            plot = get_plot(changed["plot_id"])
+            db.get_db().execute(
+                "INSERT INTO reminder (user_id, plot_id, title, due_date, kind)"
+                " VALUES (%s, %s, %s, %s, 'task')",
+                (changed["user_id"], plot["plot_id"],
+                 f"Plot {plot['code']} is open - send your request", today()),
+            )
+        if changed:
+            db.audit(g.user["user_id"], "waitlist", waitlist_id, new_status)
     flash(f"Waitlist entry marked {new_status}.", "info")
-    nxt = request.form.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return redirect(url_for("tools.waitlist_view"))
+    return redirect(safe_next(request.form.get("next"), url_for("tools.waitlist_view")))
 
 
 # ---------------- Dispute & Maintenance Tickets ----------------
@@ -242,14 +263,11 @@ def create_ticket():
     priority = request.form.get("priority", "normal")
     subject = request.form.get("subject", "").strip()
     description = request.form.get("description", "").strip()
-    raw_plot = request.form.get("plot_id", "").strip()
-    plot_id = int(raw_plot) if raw_plot.isdigit() else None
+    plot_id = _form_plot_id()
     if category not in ("dispute", "maintenance", "pest", "water", "other"):
         category = "other"
     if priority not in ("low", "normal", "high"):
         priority = "normal"
-    if plot_id:
-        get_plot(plot_id)
     if not subject:
         flash("Please enter a short subject for the ticket.", "warning")
     else:
@@ -260,10 +278,7 @@ def create_ticket():
         )
         db.audit(g.user["user_id"], "ticket", row["ticket_id"], "created")
         flash(f"Ticket #{row['ticket_id']} submitted.", "success")
-    nxt = request.form.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return redirect(url_for("tools.tickets_view"))
+    return redirect(safe_next(request.form.get("next"), url_for("tools.tickets_view")))
 
 
 @bp.post("/tickets/<int:ticket_id>/update")
@@ -283,10 +298,7 @@ def update_ticket(ticket_id):
     )
     db.audit(g.user["user_id"], "ticket", ticket_id, status)
     flash(f"Ticket #{ticket_id} marked {status.replace('_', ' ')}.", "success")
-    nxt = request.form.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return redirect(url_for("tools.tickets_view"))
+    return redirect(safe_next(request.form.get("next"), url_for("tools.tickets_view")))
 
 
 # ---------------- Reminders & Auto Alerts ----------------
@@ -347,8 +359,7 @@ def reminders_view():
 def create_reminder():
     title = request.form.get("title", "").strip()
     kind = request.form.get("kind", "task")
-    raw_plot = request.form.get("plot_id", "").strip()
-    plot_id = int(raw_plot) if raw_plot.isdigit() else None
+    plot_id = _form_plot_id()
     if kind not in ("task", "watering", "harvest", "renewal", "inspection"):
         kind = "task"
     try:
@@ -684,7 +695,7 @@ def export_csv(kind):
 
     filename = f"comden-{kind}-{today().isoformat()}.csv"
     return Response(
-        buf.getvalue(),
+        "\ufeff" + buf.getvalue(),  # byte-order mark so Excel reads UTF-8
         mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

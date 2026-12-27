@@ -72,7 +72,7 @@
                 </form>
                 <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='reject') }}" style="margin:0">
                   {{ token() }}<input type="hidden" name="next" value="{{ url_for('tools.admin_hub') }}">
-                  <button class="btn-sm danger" type="submit">Reject</button>
+                  <button class="btn-sm danger" type="submit" onclick="return confirm('Reject this request?')">Reject</button>
                 </form>
               </div>
             </td>

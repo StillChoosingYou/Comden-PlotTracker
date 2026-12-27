@@ -1703,3 +1703,18 @@ dialog.modal::backdrop {
   main { max-width: none; padding: 0; }
   .card, .qr-label-card { box-shadow: none !important; border-color: #bbb !important; }
 }
+
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 1000; padding: 8px 12px; border-radius: 8px; background: #fff; color: #1d241c; }
+.skip-link:focus { top: 8px; }
+
+/* Phones: keep the menu button on screen */
+@media (max-width: 560px) {
+  .brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .user-chip .user-name-text, .user-chip .role-tag { display: none; }
+  .topbar-right { margin-left: auto; }
+}
+@media (max-width: 360px) {
+  .topbar-right { gap: 6px; }
+  .topbar .btn-nav-solid { display: none; } /* Register is in the menu */
+  .user-chip { display: none; }              /* Account Security is in the menu */
+}
