@@ -1,4 +1,5 @@
+{% set quote, author = daily_quote() %}
 <aside class="ticker no-print" aria-label="Quote of the day">
   <span class="ticker-label">Today's wisdom</span>
-  <div class="ticker-window"><span class="ticker-text">{{ daily_quote() }}</span></div>
+  <div class="ticker-window"><span class="ticker-text">“{{ quote }}” <span class="ticker-author">— {{ author }}</span></span></div>
 </aside>

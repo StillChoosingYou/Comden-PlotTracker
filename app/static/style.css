@@ -1737,10 +1737,11 @@ dialog.modal::backdrop {
 .ticker-text { font-style: italic; }
 @media (prefers-reduced-motion: no-preference) {
   .ticker-window { container-type: inline-size; white-space: nowrap; }
-  .ticker-text { display: inline-block; animation: ticker 18s linear -5s infinite; }
+  .ticker-text { display: inline-block; animation: ticker 24s linear -6s infinite; }
   .ticker:hover .ticker-text { animation-play-state: paused; }
   @keyframes ticker { from { transform: translateX(100cqw); } to { transform: translateX(-100%); } }
 }
 
 .live-banner { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 28px); padding: 10px 14px; border-radius: var(--radius-sm); background: #1e5631; color: #fff; box-shadow: 0 6px 24px rgb(16 34 21 / 0.3); font-size: 14px; }
 .live-banner button { background: #fff; color: #1e5631; }
+.ticker-author { font-style: normal; font-weight: 600; }
