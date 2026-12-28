@@ -1,7 +1,7 @@
 """The client site: shareable link, role-specific home pages, menus and actions."""
 import pytest
 
-from tests.test_app import URL, admin, app, post, sql, user  # noqa: F401
+from tests.test_app import URL, admin, app, post, same_device, sql, user  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL not set")
 
@@ -18,7 +18,11 @@ def test_visitor_link_offers_registration_and_lands_on_my_garden(app, admin):
 def test_each_role_lands_on_its_own_home(app, admin):
     user(app, "alice@x.test")
     for email, home in (("admin@x.test", "/admin"), ("alice@x.test", "/client")):
-        res = post(app.test_client(), "/login", email=email, password="password123", next="/")
+        client = app.test_client()
+        if email.startswith("admin"):
+            same_device(admin, client)
+            client.delete_cookie("session")
+        res = post(client, "/login", email=email, password="password123", next="/")
         assert res.request.path == home
 
 

@@ -23,7 +23,7 @@
   <div class="route-progress" id="routeProgress" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{{ url_for('tools.admin_hub' if g.get('user') and g.user.role == 'admin' else ('client.home' if g.get('user') else 'plots.board')) }}">
+      <a class="brand" href="{{ url_for('tools.admin_hub' if g.get('user') and g.user.role == 'admin' else 'client.home') }}">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22V12"/>
@@ -57,11 +57,7 @@
           ('tools.reminders_view', 'Reminders', badges.reminders),
         ] %}
       {% else %}
-        {% set menu = [
-          ('plots.board', 'Status board', 0),
-          ('tools.garden_map', 'Map', 0),
-          ('tools.crops_guide', 'Crop Advisor', 0),
-        ] %}
+        {% set menu = [('client.home', 'Home', 0)] %}
       {% endif %}
       <nav class="nav-links" aria-label="Main navigation">
         {% for endpoint, label, count in menu %}
@@ -134,7 +130,7 @@
     <div class="site-footer-inner">
       <span><strong>Community Garden Plot Tracker</strong></span>
       <span><a href="{{ url_for('plots.help_page') }}">Help &amp; how it works</a></span>
-      <span>Public board protects gardener privacy · Asia/Manila time ({{ manila_today() }})</span>
+      <span>Gardener names stay private · Asia/Manila time ({{ manila_today() }})</span>
     </div>
   </footer>
 

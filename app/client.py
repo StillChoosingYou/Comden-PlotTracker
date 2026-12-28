@@ -1,6 +1,6 @@
 """Client (gardener) site: the shareable entry link and the personal home page."""
 
-from flask import Blueprint, current_app, flash, g, redirect, render_template, url_for
+from flask import Blueprint, current_app, g, render_template, url_for
 
 from . import db, qr
 from .auth import admin_required
@@ -19,11 +19,9 @@ def client_link():
 
 @bp.get("/client")
 def home():
-    if g.user is None:
+    if g.user is None or g.user["role"] == "admin":
+        # An admin browser sees the client entrance, never the admin panel.
         return render_template("client_welcome.html", plots=fetch_board_plots())
-    if g.user["role"] == "admin":
-        flash("You are signed in as admin. To see the client site, open the link in a private window.", "info")
-        return redirect(url_for("tools.admin_hub"))
 
     now = today()
     me = g.user["user_id"]

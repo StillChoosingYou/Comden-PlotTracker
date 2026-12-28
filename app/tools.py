@@ -46,6 +46,7 @@ def _safe_csv_cell(value):
 
 
 @bp.get("/map")
+@login_required
 def garden_map():
     plots = fetch_board_plots()
     stats = summarize_plots(plots)
@@ -408,6 +409,7 @@ def delete_reminder(reminder_id):
 
 
 @bp.get("/crops")
+@login_required
 def crops_guide():
     plots = fetch_board_plots()
     available_by_sun = {

@@ -71,7 +71,7 @@ def test_health_check(app):
 
 def test_database_outage_shows_friendly_page(app):
     app.config.update(DATABASE_URL="postgresql://x@127.0.0.1:1/x", PROPAGATE_EXCEPTIONS=False)
-    res = app.test_client().get("/")
+    res = app.test_client().get("/client")
     assert res.status_code == 503 and b"temporarily unavailable" in res.data
 
 
@@ -120,7 +120,7 @@ def test_waitlist_notify_and_fulfil(app, admin):
 def test_help_skip_link_manifest_and_excel_csv(app, admin):
     anon = app.test_client()
     assert b"How it works" in anon.get("/help").data
-    home = anon.get("/").data
+    home = anon.get("/client").data
     assert b'href="#main"' in home and b"manifest.webmanifest" in home
     manifest = anon.get("/static/manifest.webmanifest")
     assert manifest.status_code == 200 and b"icon-512.png" in manifest.data

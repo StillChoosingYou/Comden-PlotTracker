@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Verify admin device · Community Garden Plot Tracker{% endblock %}
+{% block content %}
+<div class="card" style="max-width:430px;margin:0 auto">
+  <h1 style="font-size:24px">{{ 'Set your admin PIN' if setup else 'Verify this device' }}</h1>
+  <p class="small muted">
+    {% if setup %}Choose a 6-digit PIN. This browser becomes your only admin device.
+    {% else %}The admin panel is in use on another device. Continuing moves it here and signs the other one out.{% endif %}
+  </p>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>{{ 'New 6-digit PIN' if setup else 'Admin PIN' }}
+      <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required autofocus>
+    </label>
+    {% if setup %}
+    <label>Repeat the PIN
+      <input type="password" name="pin_confirm" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+    </label>
+    {% endif %}
+    <div>{{ captcha|safe }}</div>
+    <label>Type the 5 digits in the picture
+      <input name="captcha" inputmode="numeric" maxlength="5" autocomplete="off" required>
+    </label>
+    <button type="submit" class="btn-lg">Continue</button>
+  </form>
+  <p class="xs muted mt-2 mb-0">Can't read the picture? <a href="{{ url_for('admin_gate.verify') }}">Get a new one</a>.</p>
+</div>
+{% endblock %}

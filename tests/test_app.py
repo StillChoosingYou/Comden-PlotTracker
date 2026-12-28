@@ -2,6 +2,7 @@
 import os
 import threading
 from datetime import timedelta
+from unittest import mock
 
 import psycopg
 import pytest
@@ -40,7 +41,23 @@ def user(app, email, role="gardener"):
     client = app.test_client()
     post(client, "/register", full_name=email.split("@")[0], email=email, password="password123")
     sql("UPDATE users SET role = %s WHERE email = %s", (role, email))
+    if role == "admin":
+        admin_login(client, email)
     return client
+
+
+def admin_login(client, email, pin="482915", password="password123"):
+    """Password, then PIN and CAPTCHA, as a new admin device would."""
+    with mock.patch("app.admin_gate.random_code", return_value="13579"):
+        post(client, "/login", email=email, password=password)
+        return post(client, "/admin/verify", pin=pin, pin_confirm=pin, captcha="13579")
+
+
+def same_device(client, other):
+    """A second tab on the same browser: copy both cookies."""
+    for name in ("session", "admin_device"):
+        other.set_cookie(name, client.get_cookie(name).value)
+    return other
 
 
 @pytest.fixture
@@ -82,9 +99,7 @@ def test_simultaneous_approvals(app, admin):
     ids = [
         request_plot(user(app, f"{n}@x.test"), "2030-01-01", "2030-02-01") for n in ("a", "b")
     ]
-    admins = [app.test_client(), app.test_client()]
-    for client in admins:
-        post(client, "/login", email="admin@x.test", password="password123")
+    admins = [same_device(admin, app.test_client()), same_device(admin, app.test_client())]
     barrier = threading.Barrier(2)
 
     def approve(client, assignment_id):
@@ -107,14 +122,14 @@ def test_permissions_privacy_and_logging(app, admin):
     assert post(bob, f"/assignments/{a}/approve").status_code == 403
     assert post(bob, f"/assignments/{a}/release").status_code == 403
     assert b"alice" not in bob.get("/plots/1").data
-    assert b"alice" not in app.test_client().get("/").data
+    assert b"alice" not in bob.get("/").data
 
     crop = {"crop_name": "Pechay", "planted_on": now.isoformat()}
     assert post(alice, f"/assignments/{a}/log", **crop).status_code == 403  # not approved
     post(admin, f"/assignments/{a}/approve")
     assert post(bob, f"/assignments/{a}/log", **crop).status_code == 403
     assert b"Pechay" in post(alice, f"/assignments/{a}/log", **crop).data
-    assert b"Occupied" in app.test_client().get("/").data
+    assert b"Occupied" in bob.get("/").data
 
 
 def test_release_frees_plot(app, admin):
@@ -142,18 +157,18 @@ def test_new_features_and_privacy(app, admin):
     bob = user(app, "bob@x.test")
     now = today()
 
-    # Public pages work without auth and leak no names
-    assert app.test_client().get("/").status_code == 200
-    assert app.test_client().get("/map").status_code == 200
-    assert app.test_client().get("/crops").status_code == 200
-    assert app.test_client().get("/plots/1/qr").status_code == 200
-    qr_res = app.test_client().get("/plots/1/qr?format=svg")
+    # Garden pages need an account; QR tools need an admin
+    for path in ("/", "/map", "/crops", "/plots/1", "/plots/1/qr", "/plots/qr-sheet"):
+        assert app.test_client().get(path).status_code == 302, path
+    for path in ("/", "/map", "/crops"):
+        assert alice.get(path).status_code == 200, path
+    qr_res = admin.get("/plots/1/qr?format=svg")
     assert qr_res.status_code == 200 and b"<svg" in qr_res.data
-    assert app.test_client().get("/plots/qr-sheet").status_code == 200
+    assert admin.get("/plots/qr-sheet").status_code == 200
 
     # Waitlist
     post(alice, "/plots/1/waitlist", notes="Spring bed")
-    assert b"alice" not in app.test_client().get("/").data
+    assert b"alice" not in bob.get("/").data
     assert b"alice" not in bob.get("/waitlist").data
     assert b"A1" in alice.get("/waitlist").data
 
@@ -182,16 +197,15 @@ def test_new_features_and_privacy(app, admin):
     # Bulk & sample plot creation
     assert post(admin, "/plots/seed").status_code == 200
     assert sql("SELECT count(*) FROM plot")[0][0] >= 12
-    assert b"alice" not in app.test_client().get("/map").data
+    assert b"alice" not in bob.get("/map").data
 
 
 def test_auth_security_lockout_and_password_change(app):
     alice = user(app, "alice@x.test")
     # Security headers present
-    res = app.test_client().get("/")
+    res = app.test_client().get("/client")
     assert res.headers.get("X-Content-Type-Options") == "nosniff"
     assert res.headers.get("X-Frame-Options") == "SAMEORIGIN"
-    assert b"inline-login-form" in res.data
 
     # Account security page requires login & works when signed in
     assert app.test_client().get("/security").status_code == 302

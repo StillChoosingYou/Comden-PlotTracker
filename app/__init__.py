@@ -4,10 +4,10 @@ from datetime import datetime, timedelta, timezone
 
 import click
 import psycopg
-from flask import Flask, abort, g, render_template, request, session
+from flask import Flask, abort, flash, g, render_template, request, session
 from werkzeug.security import generate_password_hash
 
-from . import db
+from . import admin_gate, db
 from .live import SessionInterface, live_version
 from .quotes import quote_of_the_day
 from .web import password_stamp
@@ -44,6 +44,7 @@ def create_app(config=None):
     app.register_blueprint(tools_bp)
     app.register_blueprint(client_bp)
     app.register_blueprint(live_bp)
+    app.register_blueprint(admin_gate.bp)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -55,6 +56,13 @@ def create_app(config=None):
         if g.user and session.get("pw") != password_stamp(g.user["password_hash"]):
             session.clear()
             g.user = None
+        if g.user and g.user["role"] == "admin" and not admin_gate.device_ok(g.user):
+            token = session.get("csrf_token")  # keep it, so this device's login form still works
+            session.clear()
+            if token:
+                session["csrf_token"] = token
+            g.user = None
+            flash("Signed out: the admin panel is only open on one device. Log in again to move it here.", "warning")
         if request.endpoint == "live.version":
             return
         g.nav_badges = {"admin_pending": 0, "admin_tickets": 0, "reminders": 0}
@@ -167,7 +175,8 @@ def create_app(config=None):
             "INSERT INTO users (full_name, email, password_hash, role)"
             " VALUES (%s, %s, %s, 'admin')"
             " ON CONFLICT (email) DO UPDATE SET role = 'admin',"
-            " password_hash = EXCLUDED.password_hash",
+            " password_hash = EXCLUDED.password_hash,"
+            " admin_pin_hash = NULL, admin_device_hash = NULL",
             (name.strip(), email.strip().lower(), generate_password_hash(password)),
         )
         click.echo("Admin saved.")
