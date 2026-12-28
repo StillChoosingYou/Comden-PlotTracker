@@ -18,7 +18,7 @@
     } catch (e) {}
   </script>
 </head>
-<body data-csrf="{{ csrf_token() }}"{% if g.get('user') %} class="signed-in"{% endif %}>
+<body data-csrf="{{ csrf_token() }}" data-live="{{ live_version() }}"{% if g.get('user') %} class="signed-in"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="route-progress" id="routeProgress" aria-hidden="true"></div>
   <header class="topbar">
@@ -202,6 +202,7 @@
   {% endif %}
 
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='live.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
