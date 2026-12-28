@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Help · Comden PlotTracker{% endblock %}
 {% block content %}
+<div class="card">
+  <h2 class="mb-1">Client site</h2>
+  <p class="mb-0">Gardeners open <a href="{{ url_for('client.home') }}">the client site</a> to register and manage their own plots. Admins can copy its link or QR code from <strong>Client link</strong>; admin accounts manage plots and do not request them.</p>
+</div>
 <h1>How it works</h1>
 <div class="card">
   <h2>Get a plot</h2>

@@ -83,6 +83,7 @@
   </div>
 
   <aside>
+    {% if g.user.role != 'admin' %}
     <div class="card">
       <h3 class="mb-1">Join a plot waitlist</h3>
       <p class="xs muted mb-2">Pick a plot to reserve your spot in line when it becomes available.</p>
@@ -105,6 +106,7 @@
       <p class="small muted mb-0">No plots available yet.</p>
       {% endif %}
     </div>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

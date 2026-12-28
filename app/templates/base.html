@@ -18,12 +18,12 @@
     } catch (e) {}
   </script>
 </head>
-<body data-csrf="{{ csrf_token() }}">
+<body data-csrf="{{ csrf_token() }}"{% if g.get('user') %} class="signed-in"{% endif %}>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="route-progress" id="routeProgress" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{{ url_for('plots.board') }}">
+      <a class="brand" href="{{ url_for('tools.admin_hub' if g.get('user') and g.user.role == 'admin' else ('client.home' if g.get('user') else 'plots.board')) }}">
         <span class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22V12"/>
@@ -34,34 +34,39 @@
         <span>Comden PlotTracker</span>
       </a>
 
+      {% set badges = g.nav_badges or {} %}
+      {% if g.get('user') and g.user.role == 'admin' %}
+        {% set menu = [
+          ('tools.admin_hub', 'Admin', badges.admin_pending),
+          ('plots.board', 'Plots', 0),
+          ('tools.garden_map', 'Map', 0),
+          ('tools.waitlist_view', 'Waitlist', 0),
+          ('tools.tickets_view', 'Tickets', badges.admin_tickets),
+          ('tools.reminders_view', 'Reminders', badges.reminders),
+          ('tools.reports_view', 'Reports', 0),
+          ('client.link_page', 'Client link', 0),
+        ] %}
+      {% elif g.get('user') %}
+        {% set menu = [
+          ('client.home', 'My Garden', 0),
+          ('plots.board', 'Find a plot', 0),
+          ('tools.garden_map', 'Map', 0),
+          ('tools.crops_guide', 'Crop Advisor', 0),
+          ('tools.waitlist_view', 'Waitlist', 0),
+          ('tools.tickets_view', 'Report a problem', 0),
+          ('tools.reminders_view', 'Reminders', badges.reminders),
+        ] %}
+      {% else %}
+        {% set menu = [
+          ('plots.board', 'Status board', 0),
+          ('tools.garden_map', 'Map', 0),
+          ('tools.crops_guide', 'Crop Advisor', 0),
+        ] %}
+      {% endif %}
       <nav class="nav-links" aria-label="Main navigation">
-        <a class="nav-link {% if request.endpoint == 'plots.board' %}active{% endif %}" href="{{ url_for('plots.board') }}">Status board</a>
-        <a class="nav-link {% if request.endpoint == 'tools.garden_map' %}active{% endif %}" href="{{ url_for('tools.garden_map') }}">Map</a>
-        <a class="nav-link {% if request.endpoint == 'tools.crops_guide' %}active{% endif %}" href="{{ url_for('tools.crops_guide') }}">Crop Advisor</a>
-        {% if g.get('user') %}
-          <a class="nav-link {% if request.endpoint == 'tools.waitlist_view' %}active{% endif %}" href="{{ url_for('tools.waitlist_view') }}">Waitlist</a>
-          <a class="nav-link {% if request.endpoint == 'tools.tickets_view' %}active{% endif %}" href="{{ url_for('tools.tickets_view') }}">
-            Tickets
-            {% if g.user.role == 'admin' and g.nav_badges.admin_tickets %}
-              <span class="nav-pill-count">{{ g.nav_badges.admin_tickets }}</span>
-            {% endif %}
-          </a>
-          <a class="nav-link {% if request.endpoint == 'tools.reminders_view' %}active{% endif %}" href="{{ url_for('tools.reminders_view') }}">
-            Reminders
-            {% if g.nav_badges.reminders %}
-              <span class="nav-pill-count">{{ g.nav_badges.reminders }}</span>
-            {% endif %}
-          </a>
-          {% if g.user.role == 'admin' %}
-            <a class="nav-link {% if request.endpoint in ('tools.admin_hub', 'tools.audit_view', 'tools.users_view') %}active{% endif %}" href="{{ url_for('tools.admin_hub') }}">
-              Admin
-              {% if g.nav_badges.admin_pending %}
-                <span class="nav-pill-count">{{ g.nav_badges.admin_pending }}</span>
-              {% endif %}
-            </a>
-            <a class="nav-link {% if request.endpoint == 'tools.reports_view' %}active{% endif %}" href="{{ url_for('tools.reports_view') }}">Reports</a>
-          {% endif %}
-        {% endif %}
+        {% for endpoint, label, count in menu %}
+          <a class="nav-link {% if request.endpoint == endpoint %}active{% endif %}" href="{{ url_for(endpoint) }}">{{ label }}{% if count %} <span class="nav-pill-count">{{ count }}</span>{% endif %}</a>
+        {% endfor %}
       </nav>
 
       <div class="topbar-right">
@@ -75,7 +80,7 @@
           <a class="user-chip" href="{{ url_for('auth.security') }}" title="Account security ({{ g.user.email }})" style="text-decoration:none">
             <span class="avatar" aria-hidden="true">{{ g.user.full_name[:1] }}</span>
             <span class="user-name-text">{{ g.user.full_name }}</span>
-            <span class="role-tag">{{ g.user.role }}</span>
+            <span class="role-tag">{{ 'admin' if g.user.role == 'admin' else 'client' }}</span>
           </a>
           <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -95,22 +100,14 @@
     </div>
 
     <div class="mobile-drawer" id="mobileDrawer">
-      <a class="nav-link" href="{{ url_for('plots.board') }}">Status board</a>
-      <a class="nav-link" href="{{ url_for('tools.garden_map') }}">Garden Map</a>
-      <a class="nav-link" href="{{ url_for('tools.crops_guide') }}">Crop Rotation Advisor</a>
+      {% for endpoint, label, count in menu %}
+        <a class="nav-link" href="{{ url_for(endpoint) }}">{{ label }}</a>
+      {% endfor %}
       <a class="nav-link" href="{{ url_for('plots.help_page') }}">Help</a>
-      {% if not g.get('user') %}
-        <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
-      {% endif %}
       {% if g.get('user') %}
-        <a class="nav-link" href="{{ url_for('tools.waitlist_view') }}">Waitlist</a>
-        <a class="nav-link" href="{{ url_for('tools.tickets_view') }}">Tickets</a>
-        <a class="nav-link" href="{{ url_for('tools.reminders_view') }}">Reminders</a>
         <a class="nav-link" href="{{ url_for('auth.security') }}">Account Security</a>
-        {% if g.user.role == 'admin' %}
-          <a class="nav-link" href="{{ url_for('tools.admin_hub') }}">Admin Command Center</a>
-          <a class="nav-link" href="{{ url_for('tools.reports_view') }}">Reports & CSV</a>
-        {% endif %}
+      {% else %}
+        <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
       {% endif %}
     </div>
   </header>

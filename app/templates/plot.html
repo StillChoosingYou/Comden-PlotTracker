@@ -30,8 +30,8 @@
 
   <div class="row no-print">
     <a class="btn secondary btn-sm" href="{{ url_for('tools.garden_map') }}">View on Map</a>
-    <a class="btn secondary btn-sm" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id) }}" target="_blank">Printable QR</a>
     {% if g.user.role == 'admin' %}
+      <a class="btn secondary btn-sm" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id) }}" target="_blank">Printable QR</a>
       <form method="post" action="{{ url_for('plots.set_condition', plot_id=plot.plot_id) }}" style="margin:0">
         {{ token() }}
         <input type="hidden" name="condition" value="{{ 'usable' if plot.condition == 'maintenance' else 'maintenance' }}">
@@ -46,7 +46,9 @@
 <div class="two-col">
   <!-- LEFT COLUMN: Request, Assignments, Planting Log -->
   <div>
-    {% if plot.condition == 'usable' %}
+    {% if g.user.role == 'admin' %}
+    {# Admins review requests below; they do not send them. #}
+    {% elif plot.condition == 'usable' %}
     <div class="card">
       <h2 class="mb-1">Request this plot</h2>
       <p class="small muted mb-2">Choose your desired start date. Leave end date blank for an open-ended assignment. Overlapping approved dates are blocked automatically.</p>
@@ -306,7 +308,8 @@
         <h3 style="margin:0">Waitlist</h3>
         <span class="badge">{{ waitlist_count }} waiting</span>
       </div>
-      {% if waitlist_mine %}
+      {% if g.user.role == 'admin' %}
+      {% elif waitlist_mine %}
         <p class="small mb-2">
           You are on this plot's waitlist
           {% if waitlist_pos %}<strong>(#{{ waitlist_pos }} in queue)</strong>{% endif %}
@@ -342,6 +345,7 @@
     </div>
 
     <!-- QR Code Card -->
+    {% if g.user.role == 'admin' %}
     <div class="card" style="text-align:center">
       <h3 class="mb-2">Plot QR Tag</h3>
       <div class="qr-box">{{ qr_inline|safe }}</div>
@@ -351,6 +355,8 @@
         <a class="btn btn-sm secondary" href="{{ url_for('plots.plot_qr', plot_id=plot.plot_id, format='svg') }}" download="plot-{{ plot.code }}.svg">SVG</a>
       </div>
     </div>
+
+    {% endif %}
 
     <!-- Admin Edit / Delete Plot -->
     {% if g.user.role == 'admin' %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Join the garden · Comden PlotTracker{% endblock %}
+{% block content %}
+{% set free = plots|selectattr('state', 'equalto', 'Available')|list %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">For gardeners</span>
+    <h1>Get your own garden plot</h1>
+    <p class="page-head-sub">Create an account to request a plot, record what you plant and report problems to the garden team.</p>
+  </div>
+  <div class="row">
+    <a class="btn btn-lg" href="{{ url_for('auth.register', next=url_for('client.home')) }}">Create account</a>
+    <a class="btn secondary btn-lg" href="{{ url_for('auth.login', next=url_for('client.home')) }}">Log in</a>
+  </div>
+</div>
+
+<section class="kpi-grid" data-reveal-group>
+  <div class="kpi k-avail">
+    <span class="kpi-label">Available now</span>
+    <span class="kpi-val">{{ free|length }}</span>
+    <span class="kpi-note">of {{ plots|length }} plots</span>
+  </div>
+</section>
+
+<section class="section">
+  <h2>How it works</h2>
+  <div class="card">
+    <p><strong>1. Create an account</strong> with your name, email and a password.</p>
+    <p><strong>2. Request a plot</strong> and choose your dates. A garden admin reviews the request.</p>
+    <p class="mb-0"><strong>3. Grow</strong> — log your plantings and harvests, and set reminders.</p>
+  </div>
+</section>
+
+<p><a href="{{ url_for('plots.board') }}">See the live status board →</a></p>
+{% endblock %}

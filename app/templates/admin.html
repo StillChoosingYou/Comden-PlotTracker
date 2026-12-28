@@ -9,6 +9,7 @@
     <p class="page-head-sub">Review all pending plot requests, monitor open issues, and manage garden operations.</p>
   </div>
   <div class="row">
+    <a class="btn" href="{{ url_for('client.link_page') }}">Client link</a>
     <a class="btn secondary" href="{{ url_for('tools.audit_view') }}">Audit Log</a>
     <a class="btn secondary" href="{{ url_for('tools.users_view') }}">Users</a>
     <a class="btn soft" href="{{ url_for('tools.reports_view') }}">Reports &amp; CSV</a>

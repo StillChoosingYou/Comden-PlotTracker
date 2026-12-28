@@ -111,6 +111,29 @@ def admin_required(view):
     return wrapped
 
 
+def home_for(role):
+    return url_for("tools.admin_hub" if role == "admin" else "client.home")
+
+
+def destination(role, next_url):
+    """Where to go after signing in: the requested page, else the role's home."""
+    wanted = "" if next_url == "/" else next_url
+    return safe_next(wanted, home_for(role))
+
+
+def client_only(view):
+    """Actions that belong to gardeners. Admins manage plots and do not queue for them."""
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+        if g.user["role"] == "admin":
+            flash("Admin accounts manage plots. Use a gardener account to request one.", "warning")
+            return redirect(url_for("tools.admin_hub"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 def sign_in(user_id, password_hash, remember=False):
     session.clear()
     session.permanent = bool(remember)
@@ -121,8 +144,9 @@ def sign_in(user_id, password_hash, remember=False):
 
 @bp.route("/register", methods=["GET", "POST"])
 def register():
+    next_url = request.form.get("next") or request.args.get("next", "")
     if g.get("user") and request.method == "GET":
-        return redirect(url_for("plots.board"))
+        return redirect(destination(g.user["role"], next_url))
     if request.method == "POST":
         name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -143,15 +167,15 @@ def register():
                 _touch_last_login(user["user_id"])
                 sign_in(user["user_id"], user["password_hash"])
                 flash("Account created. Welcome to Comden PlotTracker!", "success")
-                return redirect(url_for("plots.board"))
-    return render_template("auth.html", register=True, next_url=request.args.get("next", ""))
+                return redirect(destination("gardener", next_url))
+    return render_template("auth.html", register=True, next_url=next_url)
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     next_url = request.form.get("next") or request.args.get("next", "")
     if g.get("user") and request.method == "GET":
-        return redirect(safe_next(next_url))
+        return redirect(destination(g.user["role"], next_url))
     auth_error = False
     locked_mins = 0
     prefill_email = ""
@@ -189,7 +213,7 @@ def login():
             sign_in(user["user_id"], user["password_hash"], remember=remember)
             db.audit(user["user_id"], "users", user["user_id"], "login_success")
             flash(f"Signed in as {user['full_name']}.", "success")
-            return redirect(safe_next(next_url))
+            return redirect(destination(user["role"], next_url))
 
         auth_error = True
         _record_failure(email, ip)

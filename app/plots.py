@@ -5,7 +5,7 @@ import psycopg
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 
 from . import crops, db, qr
-from .auth import admin_required, login_required
+from .auth import admin_required, client_only, login_required
 from .web import safe_next
 
 bp = Blueprint("plots", __name__)
@@ -474,7 +474,7 @@ def qr_sheet():
 
 
 @bp.post("/plots/<int:plot_id>/apply")
-@login_required
+@client_only
 def apply(plot_id):
     if get_plot(plot_id)["condition"] == "maintenance":
         flash("This plot is under maintenance.", "warning")

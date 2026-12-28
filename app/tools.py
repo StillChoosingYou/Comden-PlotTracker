@@ -18,7 +18,7 @@ from flask import (
 )
 
 from . import crops, db
-from .auth import admin_required, login_required
+from .auth import admin_required, client_only, login_required
 from .plots import fetch_board_plots, form_date, get_plot, summarize_plots, today
 from .web import safe_next
 
@@ -164,7 +164,7 @@ def waitlist_view():
 
 
 @bp.post("/plots/<int:plot_id>/waitlist")
-@login_required
+@client_only
 def join_waitlist(plot_id):
     plot = get_plot(plot_id)
     exists = db.one(
