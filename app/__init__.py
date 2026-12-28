@@ -8,6 +8,7 @@ from flask import Flask, abort, g, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import db
+from .quotes import quote_of_the_day
 from .web import password_stamp
 
 MANILA = timezone(timedelta(hours=8))
@@ -92,6 +93,7 @@ def create_app(config=None):
 
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.jinja_env.globals["manila_today"] = lambda: datetime.now(MANILA).date()
+    app.jinja_env.globals["daily_quote"] = lambda: quote_of_the_day(datetime.now(MANILA).date())
 
     @app.template_filter("manila_dt")
     def manila_dt(value):

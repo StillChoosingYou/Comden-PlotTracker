@@ -1,4 +1,4 @@
-/* Comden PlotTracker — Interactive UI & Motion helpers (progressive enhancement) */
+/* Community Garden Plot Tracker — Interactive UI & Motion helpers (progressive enhancement) */
 (() => {
   const csrf = document.body.dataset.csrf || "";
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

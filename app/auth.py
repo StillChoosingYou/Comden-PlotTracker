@@ -166,7 +166,7 @@ def register():
                 db.audit(user["user_id"], "users", user["user_id"], "registered")
                 _touch_last_login(user["user_id"])
                 sign_in(user["user_id"], user["password_hash"])
-                flash("Account created. Welcome to Comden PlotTracker!", "success")
+                flash("Account created. Welcome to Community Garden Plot Tracker!", "success")
                 return redirect(destination("gardener", next_url))
     return render_template("auth.html", register=True, next_url=next_url)
 
