@@ -1729,3 +1729,15 @@ dialog.modal::backdrop {
 @media (max-width: 640px) {
   .user-chip .role-tag { display: none; } /* room for the full app name */
 }
+
+/* ---------------- Daily quote ticker ---------------- */
+.ticker { display: flex; align-items: stretch; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-alt); overflow: hidden; }
+.ticker-label { flex-shrink: 0; display: flex; align-items: center; padding: 9px 12px; background: #1e5631; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ticker-window { flex: 1; min-width: 0; overflow: hidden; padding: 9px 12px; }
+.ticker-text { font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .ticker-window { container-type: inline-size; white-space: nowrap; }
+  .ticker-text { display: inline-block; animation: ticker 18s linear -5s infinite; }
+  .ticker:hover .ticker-text { animation-play-state: paused; }
+  @keyframes ticker { from { transform: translateX(100cqw); } to { transform: translateX(-100%); } }
+}
