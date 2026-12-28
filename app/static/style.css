@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Comden PlotTracker — Botanical Design System
+   Community Garden Plot Tracker — Botanical Design System
    ========================================================================== */
 
 :root {
@@ -1715,7 +1715,7 @@ dialog.modal::backdrop {
 .skip-link:focus { top: 8px; }
 
 /* Phones: keep the menu button on screen */
-@media (max-width: 560px) {
+@media (max-width: 620px) {
   .brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .user-chip .user-name-text, .user-chip .role-tag { display: none; }
   .topbar-right { margin-left: auto; }
@@ -1724,4 +1724,8 @@ dialog.modal::backdrop {
   .topbar-right { gap: 6px; }
   .topbar .btn-nav-solid { display: none; } /* Register is in the menu */
   .user-chip { display: none; }              /* Account Security is in the menu */
+}
+
+@media (max-width: 640px) {
+  .user-chip .role-tag { display: none; } /* room for the full app name */
 }
