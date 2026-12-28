@@ -1216,6 +1216,13 @@ dialog.modal::backdrop {
   margin-bottom: 16px;
 }
 
+/* Signed-in menus are longer, so on wide screens they get their own row. */
+@media (min-width: 961px) {
+  .signed-in .topbar-inner { flex-wrap: wrap; row-gap: 0; }
+  .signed-in .brand, .signed-in .topbar-right { min-height: var(--header-h); }
+  .signed-in .nav-links { order: 3; width: 100%; padding-bottom: 8px; }
+}
+
 /* ---------------- Responsive ---------------- */
 
 @media (max-width: 960px) {

@@ -31,12 +31,14 @@ def create_app(config=None):
     app.teardown_appcontext(db.close_db)
 
     from .auth import bp as auth_bp
+    from .client import bp as client_bp
     from .plots import bp as plots_bp
     from .tools import bp as tools_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(plots_bp)
     app.register_blueprint(tools_bp)
+    app.register_blueprint(client_bp)
 
     @app.before_request
     def load_user_and_check_csrf():

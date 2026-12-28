@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Client link · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Administration</span>
+    <h1>Client link</h1>
+    <p class="page-head-sub">Share this link or QR code so gardeners can open the client site. {{ clients }} gardener account{{ '' if clients == 1 else 's' }} so far.</p>
+  </div>
+  <a class="btn secondary" href="{{ url_for('tools.admin_hub') }}">Command center</a>
+</div>
+
+<div class="card" style="max-width:520px;text-align:center">
+  <label style="text-align:left">Client site address
+    <input id="clientLink" value="{{ link }}" readonly>
+  </label>
+  <div class="row mt-2" style="justify-content:center">
+    <button type="button" id="copyLink">Copy link</button>
+    <a class="btn secondary" href="data:image/svg+xml;charset=utf-8,{{ qr_svg|urlencode }}" download="comden-client-qr.svg">Download QR</a>
+    <button type="button" class="secondary" onclick="window.print()">Print</button>
+  </div>
+  <div class="qr-box mt-3">{{ qr_svg|safe }}</div>
+  <p class="xs muted mt-2 mb-0">Anyone with this link can register as a gardener. Plot requests still need your approval.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById("copyLink").addEventListener("click", async (event) => {
+    const field = document.getElementById("clientLink");
+    field.select();
+    try {
+      await navigator.clipboard.writeText(field.value);
+      event.target.textContent = "Copied";
+    } catch (e) {
+      event.target.textContent = "Press Ctrl+C to copy";
+    }
+  });
+</script>
+{% endblock %}

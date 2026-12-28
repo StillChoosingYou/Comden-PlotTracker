@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}My Garden · Comden PlotTracker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">My Garden</span>
+    <h1>Hello, {{ g.user.full_name.split()[0] if g.user.full_name.split() else 'gardener' }}</h1>
+    <p class="page-head-sub">Your plots, crops and requests in one place.</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="{{ url_for('plots.board') }}">Find a plot</a>
+    <a class="btn secondary" href="{{ url_for('tools.tickets_view') }}">Report a problem</a>
+  </div>
+</div>
+
+<section class="kpi-grid" data-reveal-group>
+  <div class="kpi k-brand">
+    <span class="kpi-label">My plots</span>
+    <span class="kpi-val">{{ assignments|selectattr('active')|list|length }}</span>
+    <span class="kpi-note">Active now</span>
+  </div>
+  <div class="kpi k-avail">
+    <span class="kpi-label">Growing</span>
+    <span class="kpi-val">{{ crops|length }}</span>
+    <span class="kpi-note">Recent crops</span>
+  </div>
+  <div class="kpi k-pending">
+    <span class="kpi-label">Waitlist</span>
+    <span class="kpi-val">{{ counts.waiting }}</span>
+    <span class="kpi-note"><a href="{{ url_for('tools.waitlist_view') }}">View</a></span>
+  </div>
+  <div class="kpi k-occupied">
+    <span class="kpi-label">Open reports</span>
+    <span class="kpi-val">{{ counts.tickets }}</span>
+    <span class="kpi-note"><a href="{{ url_for('tools.tickets_view') }}">View</a></span>
+  </div>
+</section>
+
+<div class="two-col-even section">
+  <div>
+    <div class="section-head"><h2>My plots and requests</h2></div>
+    {% for a in assignments %}
+    <div class="card card-tight">
+      <div class="row-between">
+        <a class="fw-600" href="{{ url_for('plots.detail', plot_id=a.plot_id) }}">Plot {{ a.plot_code }}</a>
+        <span class="badge dot {{ a.status }}">{{ 'Waiting for approval' if a.status == 'pending' else ('Active' if a.active else 'Starts soon') }}</span>
+      </div>
+      <p class="xs muted mt-1 mb-0">{{ a.zone }} · {{ a.start_date }} to {{ a.end_date or 'open' }}{% if a.active %} · <a href="{{ url_for('plots.detail', plot_id=a.plot_id) }}">Record a planting</a>{% endif %}</p>
+    </div>
+    {% else %}
+    <div class="card card-alt"><p class="small muted mb-0">You have no plot yet. Pick an available one to send your first request.</p></div>
+    {% endfor %}
+
+    <div class="section-head mt-3">
+      <h2>Growing now</h2>
+      <a class="small" href="{{ url_for('tools.reminders_view') }}">Reminders →</a>
+    </div>
+    {% for c in crops %}
+    <div class="card card-tight">
+      <div class="row-between">
+        <a class="fw-600" href="{{ url_for('plots.detail', plot_id=c.plot_id) }}">{{ c.crop_name }}</a>
+        <span class="xs muted">Plot {{ c.plot_code }}</span>
+      </div>
+      {% if c.harvest_due %}<p class="xs muted mt-1 mb-0">Harvest {{ 'was due' if c.harvest_due < today else 'due' }} {{ c.harvest_due }}</p>{% endif %}
+    </div>
+    {% else %}
+    <div class="card card-alt"><p class="small muted mb-0">Nothing planted yet.</p></div>
+    {% endfor %}
+  </div>
+
+  <div>
+    <div class="section-head">
+      <h2>Available plots</h2>
+      <a class="small" href="{{ url_for('plots.board') }}">See all →</a>
+    </div>
+    {% for p in available[:6] %}
+    <div class="card card-tight">
+      <div class="row-between">
+        <span><strong>Plot {{ p.code }}</strong> <span class="xs muted">{{ p.zone }} · {{ p.size_sqm }} m² · {{ p.sun_exposure }} sun</span></span>
+        <a class="btn btn-sm soft" href="{{ url_for('plots.detail', plot_id=p.plot_id) }}">Request</a>
+      </div>
+    </div>
+    {% else %}
+    <div class="card card-alt"><p class="small muted mb-0">No plot is free right now. You can join a waitlist from any plot page.</p></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

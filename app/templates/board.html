@@ -13,7 +13,7 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
       Garden Map
     </a>
-    {% if plots %}
+    {% if plots and g.user and g.user.role == 'admin' %}
     <a class="btn secondary" href="{{ url_for('plots.qr_sheet') }}">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/></svg>
       QR Labels
@@ -163,16 +163,19 @@
 
     <div class="plot-card-foot">
       <a class="xs fw-600" href="{{ url_for('plots.detail', plot_id=p.plot_id) }}" style="text-decoration:none">
-        {% if p.state == 'Available' %}Request plot →
+        {% if g.user and g.user.role == 'admin' %}Manage →
+        {% elif p.state == 'Available' %}Request plot →
         {% elif p.state == 'Occupied' and p.waitlist_count %}{{ p.waitlist_count }} waiting →
         {% else %}View details →{% endif %}
       </a>
+      {% if g.user and g.user.role == 'admin' %}
       <button type="button" class="qr-mini-btn no-print"
               data-qr-code="{{ p.code }}"
               data-qr-svg="{{ url_for('plots.plot_qr', plot_id=p.plot_id, format='svg') }}"
               data-qr-label="{{ url_for('plots.plot_qr', plot_id=p.plot_id) }}">
         QR
       </button>
+      {% endif %}
     </div>
   </article>
   {% endfor %}
