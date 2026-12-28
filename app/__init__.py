@@ -8,6 +8,7 @@ from flask import Flask, abort, g, render_template, request, session
 from werkzeug.security import generate_password_hash
 
 from . import db
+from .live import SessionInterface, live_version
 from .quotes import quote_of_the_day
 from .web import password_stamp
 
@@ -29,10 +30,12 @@ def create_app(config=None):
     if not app.config["SECRET_KEY"] or not app.config["DATABASE_URL"]:
         raise RuntimeError("Set SECRET_KEY and DATABASE_URL")
 
+    app.session_interface = SessionInterface()
     app.teardown_appcontext(db.close_db)
 
     from .auth import bp as auth_bp
     from .client import bp as client_bp
+    from .live import bp as live_bp
     from .plots import bp as plots_bp
     from .tools import bp as tools_bp
 
@@ -40,6 +43,7 @@ def create_app(config=None):
     app.register_blueprint(plots_bp)
     app.register_blueprint(tools_bp)
     app.register_blueprint(client_bp)
+    app.register_blueprint(live_bp)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -51,6 +55,8 @@ def create_app(config=None):
         if g.user and session.get("pw") != password_stamp(g.user["password_hash"]):
             session.clear()
             g.user = None
+        if request.endpoint == "live.version":
+            return
         g.nav_badges = {"admin_pending": 0, "admin_tickets": 0, "reminders": 0}
         if g.user:
             now = datetime.now(MANILA).date()
@@ -92,6 +98,7 @@ def create_app(config=None):
         return session.setdefault("csrf_token", secrets.token_hex(16))
 
     app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.globals["live_version"] = live_version
     app.jinja_env.globals["manila_today"] = lambda: datetime.now(MANILA).date()
     app.jinja_env.globals["daily_quote"] = lambda: quote_of_the_day(datetime.now(MANILA).date())
 
