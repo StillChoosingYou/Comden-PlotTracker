@@ -6,7 +6,7 @@ import psycopg
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import db
+from . import admin_gate, db
 from .web import password_stamp, safe_next
 
 bp = Blueprint("auth", __name__)
@@ -209,6 +209,12 @@ def login():
 
         if user and valid:
             _clear_failures(email, ip)
+            if user["role"] == "admin":
+                if "admin_device_hash" not in user:
+                    flash("Admin sign-in needs a database update: run migrations/004_admin_device.sql.", "error")
+                    return redirect(url_for("auth.login"))
+                if not admin_gate.device_ok(user):
+                    return admin_gate.begin(user, remember, next_url)
             _touch_last_login(user["user_id"])
             sign_in(user["user_id"], user["password_hash"], remember=remember)
             db.audit(user["user_id"], "users", user["user_id"], "login_success")

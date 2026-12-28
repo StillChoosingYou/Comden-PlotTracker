@@ -127,6 +127,8 @@ def help_page():
 
 @bp.get("/")
 def board():
+    if g.user is None:
+        return redirect(url_for("client.home"))
     now = today()
     plots = fetch_board_plots(now)
     stats = summarize_plots(plots)
@@ -449,6 +451,7 @@ def detail(plot_id):
 
 
 @bp.get("/plots/<int:plot_id>/qr")
+@admin_required
 def plot_qr(plot_id):
     plot = get_plot(plot_id)
     plot_url = url_for("plots.detail", plot_id=plot_id, _external=True)
@@ -464,6 +467,7 @@ def plot_qr(plot_id):
 
 
 @bp.get("/plots/qr-sheet")
+@admin_required
 def qr_sheet():
     plots = fetch_board_plots()
     items = []

@@ -12,7 +12,7 @@ def version(client):
 
 def test_page_carries_the_current_version(app, admin):
     visitor = app.test_client()
-    assert f'data-live="{version(visitor)}"'.encode() in visitor.get("/").data
+    assert f'data-live="{version(visitor)}"'.encode() in visitor.get("/client").data
 
 
 def test_a_plot_request_updates_other_viewers(app, admin):

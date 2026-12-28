@@ -4,7 +4,7 @@ Records who uses which community garden plot and what they planted.
 
 ## Features (v0.2)
 
-- **Status Board**: Live KPI summary, search, status/sun/zone filters, sorting, Grid/Table toggle, dark mode (public, protects gardener privacy)
+- **Status Board**: Live KPI summary, search, status/sun/zone filters, sorting, Grid/Table toggle, dark mode (signed-in users, protects gardener privacy)
 - **Interactive Garden Map** (`/map`): 2D spatial layout with admin drag-and-drop grid editor and printable view
 - **QR Code Tags** (`/plots/<id>/qr`, `/plots/qr-sheet`): Zero-dependency pure-Python SVG QR labels and printable multi-plot sheets
 - **Waitlist System** (`/waitlist`): Queue position tracking per plot, notify/fulfill/cancel controls, and release alerts
@@ -62,3 +62,9 @@ python -m pytest
 ## Known limits
 
 No login rate limiting, email verification or password reset.
+
+## Admin device lock
+
+Each admin account works on one trusted browser. Another browser needs the password, a 6-digit PIN and a CAPTCHA, and signs the previous one out.
+Run `migrations/004_admin_device.sql` (or `flask --app api.index init-db`) before deploying.
+Forgot the PIN: `UPDATE users SET admin_pin_hash = NULL, admin_device_hash = NULL WHERE email = 'you@example.com';`

@@ -53,34 +53,6 @@
   </div>
 </section>
 
-{% if not g.get('user') %}
-<!-- Inline Security Sign-in Gate (public board remains viewable without logging in) -->
-<section class="card inline-login-card no-print" data-reveal aria-label="Member sign in">
-  <div class="inline-login-info">
-    <span class="sec-shield-badge" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        <path d="m9 12 2 2 4-4"/>
-      </svg>
-    </span>
-    <div>
-      <h2 class="inline-login-title">Member &amp; Admin Sign In</h2>
-      <p class="xs muted mb-0">Protected by CSRF tokens &amp; brute-force lockout. Sign in to request plots, record plantings, or manage approvals.</p>
-    </div>
-  </div>
-  <form method="post" action="{{ url_for('auth.login') }}" class="inline-login-form" data-loading-text="Signing in...">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" value="{{ request.path }}">
-    <input type="email" name="email" placeholder="Email address" autocomplete="email" aria-label="Email address" required>
-    <span class="pw-wrap">
-      <input type="password" id="boardPw" name="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required>
-      <button type="button" class="pw-toggle" data-toggle-pw="boardPw">Show</button>
-    </span>
-    <button type="submit" class="btn-shimmer">Log in</button>
-    <a class="btn secondary" href="{{ url_for('auth.register') }}">Register</a>
-  </form>
-</section>
-{% endif %}
 
 {% if plots %}
 <!-- Search, Filter & View Toggle Toolbar -->
