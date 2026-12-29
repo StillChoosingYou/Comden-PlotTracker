@@ -19,6 +19,56 @@
     setTimeout(() => note.remove(), 2400);
   }
 
+  // Close a pop-up with its fade-out.
+  function dismiss(dialog) {
+    if (still) { dialog.close(); return; }
+    dialog.classList.add("is-closing");
+    setTimeout(() => dialog.close(), 200);
+  }
+
+  // Back-to-top button that fades in once the page is scrolled.
+  const top = document.createElement("button");
+  top.type = "button";
+  top.className = "to-top no-print";
+  top.setAttribute("aria-label", "Back to top");
+  top.textContent = "↑";
+  top.addEventListener("click", () => window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" }));
+  document.body.append(top);
+  const showTop = () => top.classList.toggle("is-shown", window.scrollY > 400);
+  window.addEventListener("scroll", showTop, { passive: true });
+  showTop();
+
+  // A welcome pop-up with today's quote, once a day, on My Garden.
+  const home = document.querySelector("[data-welcome]");
+  if (home && !refreshed) {
+    const today = new Date().toDateString();
+    let seen = true;  // without storage, do not nag on every visit
+    try {
+      seen = localStorage.getItem("welcome-day") === today;
+      localStorage.setItem("welcome-day", today);
+    } catch (e) { /* optional */ }
+    const quote = document.querySelector(".ticker-text");
+    if (!seen && quote) {
+      const pop = document.createElement("dialog");
+      pop.className = "welcome-pop";
+      pop.innerHTML = '<div class="pop-icon" aria-hidden="true">🌱</div><h2></h2><p></p><button type="button">Start gardening</button>';
+      pop.querySelector("h2").textContent = `Welcome, ${home.dataset.welcome}!`;
+      pop.querySelector("p").textContent = quote.textContent.trim();
+      pop.querySelector("button").addEventListener("click", () => dismiss(pop));
+      pop.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(pop); });
+      pop.addEventListener("close", () => pop.remove());
+      document.body.append(pop);
+      pop.showModal();
+    }
+  }
+
+  // Map plots arrive one after another.
+  document.querySelectorAll(".map-plot").forEach((plot, i) => {
+    plot.style.setProperty("--i", Math.min(i, 24));
+    // Once shown, stop animating so dragging and hovering behave normally.
+    plot.addEventListener("animationend", () => { plot.style.animation = "none"; }, { once: true });
+  });
+
   // Confirmation dialog for destructive buttons.
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-confirm]");
@@ -39,12 +89,16 @@
       row.append(b);
       return b;
     };
-    const cancel = make("Cancel", "secondary", () => dialog.close());
+    const cancel = make("Cancel", "secondary", () => dismiss(dialog));
     make("Yes, continue", "danger", () => {
-      dialog.close();
-      button.form.requestSubmit(button);
+      dismiss(dialog);
+      // Let the affected row or card fade away before the form is sent.
+      const item = button.closest("tr, .card");
+      if (!still) item?.classList.add("is-removing");
+      setTimeout(() => button.form.requestSubmit(button), still ? 0 : 320);
     });
     dialog.append(text, row);
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); dismiss(dialog); });
     dialog.addEventListener("close", () => dialog.remove());
     document.body.append(dialog);
     dialog.showModal();
@@ -59,7 +113,7 @@
     setTimeout(() => button?.classList.remove("is-busy"), 8000); // downloads never leave the page
   });
   window.addEventListener("pageshow", () => {
-    document.querySelectorAll(".is-busy").forEach((el) => el.classList.remove("is-busy"));
+    document.querySelectorAll(".is-busy, .is-removing").forEach((el) => el.classList.remove("is-busy", "is-removing"));
   });
 
   if (still) return;
@@ -92,11 +146,15 @@
   const skip = ".kpi, .plot-card, .crop-card, .cycle-step, .qr-label-card, [data-reveal]";
   const targets = [...main.querySelectorAll(".card, .section-head, tbody tr, .two-col-even > div")]
     .filter((el) => !el.matches(skip) && !el.closest("[data-reveal], dialog, .two-col-even .card"));
+  const fromSide = (el) => {
+    if (!el.matches(".two-col-even > div") || window.innerWidth < 900) return "0 16px";
+    return el.previousElementSibling ? "32px 0" : "-32px 0";
+  };
   const observer = new IntersectionObserver((entries) => {
     entries.filter((entry) => entry.isIntersecting).forEach((entry, index) => {
       observer.unobserve(entry.target);
       entry.target.animate(
-        [{ opacity: 0, translate: "0 16px" }, { opacity: 1, translate: "0 0" }],
+        [{ opacity: 0, translate: fromSide(entry.target) }, { opacity: 1, translate: "0 0" }],
         { duration: 420, delay: Math.min(index, 8) * 55, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
       );
     });
