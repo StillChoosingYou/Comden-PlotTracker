@@ -25,7 +25,10 @@
     });
   }
 
-  const refresh = () => location.replace(location.href);
+  const refresh = () => {
+    try { sessionStorage.setItem("live-refreshed", location.pathname); } catch (e) { /* optional */ }
+    location.replace(location.href);
+  };
 
   function offerRefresh() {
     if (banner) return;

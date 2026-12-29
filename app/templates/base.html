@@ -9,6 +9,7 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
   <meta name="theme-color" content="#2f6b3c">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='motion.css') }}">
   <script>
     try {
       const t = localStorage.getItem("plottracker-theme");
@@ -198,6 +199,7 @@
   {% endif %}
 
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='motion.js') }}" defer></script>
   <script src="{{ url_for('static', filename='live.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

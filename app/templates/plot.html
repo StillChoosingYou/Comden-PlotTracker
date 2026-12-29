@@ -99,12 +99,12 @@
               {{ token() }}<button class="btn-sm" type="submit">Approve</button>
             </form>
             <form method="post" action="{{ url_for('plots.decide', assignment_id=a.assignment_id, decision='reject') }}" style="margin:0">
-              {{ token() }}<button class="btn-sm danger" type="submit" onclick="return confirm('Reject this request?')">Reject</button>
+              {{ token() }}<button class="btn-sm danger" type="submit" data-confirm="Reject this request?">Reject</button>
             </form>
           {% endif %}
           {% if a.status in ('pending', 'approved') %}
             <form method="post" action="{{ url_for('plots.release', assignment_id=a.assignment_id) }}" style="margin:0">
-              {{ token() }}<button class="btn-sm secondary" type="submit" onclick="return confirm('Release this assignment or request?')">Release</button>
+              {{ token() }}<button class="btn-sm secondary" type="submit" data-confirm="Release this assignment or request?">Release</button>
             </form>
           {% endif %}
         </div>
@@ -202,7 +202,7 @@
                       </form>
                       <form method="post" action="{{ url_for('plots.delete_log', log_id=l.log_id) }}" class="mt-1">
                         {{ token() }}
-                        <button type="submit" class="btn-sm danger" style="width:100%" onclick="return confirm('Delete this planting log entry?')">Delete</button>
+                        <button type="submit" class="btn-sm danger" style="width:100%" data-confirm="Delete this planting log entry?">Delete</button>
                       </form>
                     </div>
                   </details>
@@ -387,7 +387,7 @@
         <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
         <form method="post" action="{{ url_for('plots.delete_plot', plot_id=plot.plot_id) }}">
           {{ token() }}
-          <button type="submit" class="btn-sm danger" style="width:100%" onclick="return confirm('Permanently delete Plot {{ plot.code }}? Only works if it has no assignment history.')">Delete unused plot</button>
+          <button type="submit" class="btn-sm danger" style="width:100%" data-confirm="Permanently delete Plot {{ plot.code }}? Only works if it has no assignment history.">Delete unused plot</button>
         </form>
       </div>
     </details>

@@ -1,0 +1,61 @@
+/* Motion layer: feedback for every page and action.
+   Everything moving is switched off for people who ask for reduced motion. */
+
+.confirm-dialog { width: min(380px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, #fff); color: inherit; box-shadow: 0 24px 60px rgb(16 34 21 / 0.3); }
+.confirm-dialog::backdrop { background: rgb(16 34 21 / 0.45); }
+.confirm-dialog p { margin: 0 0 18px; font-weight: 600; }
+.confirm-dialog .row { justify-content: flex-end; gap: 10px; }
+
+.live-toast { position: fixed; right: 16px; bottom: 16px; z-index: 60; padding: 8px 14px; border-radius: 999px; background: #1e5631; color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
+
+/* A background refresh must not replay the entrance animations. */
+html.live-refreshed :is(.page-head, .plot-hero, .empty-state, .kpi, .plot-card, .crop-card, .cycle-step, .qr-label-card) { animation: none !important; }
+html.live-refreshed [data-reveal] { transition: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Buttons: press and ripple */
+  :where(button, .btn) { position: relative; overflow: hidden; }
+  :is(button, .btn):active { scale: 0.97; }
+  .ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: 0.25; pointer-events: none; animation: ripple 550ms ease-out forwards; }
+  .is-busy { pointer-events: none; }
+  .is-busy::after { content: ""; display: inline-block; width: 0.9em; height: 0.9em; margin-left: 8px; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.65s linear infinite; }
+
+  /* Cards and rows answer the pointer */
+  @media (hover: hover) {
+    main :is(.card, .kpi) { transition: translate 200ms ease, box-shadow 200ms ease; }
+    main :is(.card-tight, .kpi):hover { translate: 0 -3px; box-shadow: 0 10px 24px rgb(16 34 21 / 0.12); }
+    main tbody tr:hover { background: var(--surface-alt); }
+    main .badge { transition: scale 160ms ease; }
+    main .badge:hover { scale: 1.06; }
+  }
+
+  /* Forms */
+  :is(input, select, textarea) { transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+  label:focus-within { color: #1e5631; }
+  :root[data-theme="dark"] label:focus-within { color: #7fd69a; }
+
+  /* Opening panels, dialogs, menu icon and theme icon */
+  details[open] > :not(summary) { animation: unfold 260ms ease-out both; }
+  .confirm-dialog[open] { animation: dialog-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+  #themeToggle svg { transition: rotate 420ms ease; }
+  #themeToggle:active svg { rotate: 60deg; }
+  .mobile-drawer.open > * { animation: slide-in 260ms ease-out backwards; }
+  .mobile-drawer.open > :nth-child(2) { animation-delay: 40ms; }
+  .mobile-drawer.open > :nth-child(3) { animation-delay: 80ms; }
+  .mobile-drawer.open > :nth-child(n+4) { animation-delay: 120ms; }
+
+  /* Map plots and QR codes */
+  .map-plot { transition: translate 180ms ease, box-shadow 180ms ease; }
+  .map-plot:hover { translate: 0 -3px; box-shadow: 0 8px 18px rgb(16 34 21 / 0.18); }
+  .qr-box, main svg[role="img"] { animation: dialog-in 420ms ease-out both; }
+
+  .live-banner { animation: banner-in 320ms ease-out both; }
+  .live-toast { animation: toast-fade 2.4s ease both; }
+}
+
+@keyframes ripple { from { transform: scale(0); } to { transform: scale(1); opacity: 0; } }
+@keyframes unfold { from { opacity: 0; translate: 0 -8px; } }
+@keyframes dialog-in { from { opacity: 0; scale: 0.92; } }
+@keyframes slide-in { from { opacity: 0; translate: -14px 0; } }
+@keyframes banner-in { from { opacity: 0; translate: 0 16px; } }
+@keyframes toast-fade { 0% { opacity: 0; translate: 0 10px; } 12%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
