@@ -59,3 +59,47 @@ html.live-refreshed [data-reveal] { transition: none !important; }
 @keyframes slide-in { from { opacity: 0; translate: -14px 0; } }
 @keyframes banner-in { from { opacity: 0; translate: 0 16px; } }
 @keyframes toast-fade { 0% { opacity: 0; translate: 0 10px; } 12%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+
+/* ---------------- Pop-ups, fades and entrances ---------------- */
+.welcome-pop { width: min(400px, calc(100% - 32px)); padding: 26px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface, #fff); color: inherit; text-align: center; box-shadow: 0 24px 60px rgb(16 34 21 / 0.3); }
+.welcome-pop::backdrop { background: rgb(16 34 21 / 0.45); }
+.welcome-pop .pop-icon { font-size: 44px; line-height: 1; }
+.welcome-pop h2 { margin: 10px 0 6px; }
+.welcome-pop p { margin: 0 0 18px; font-style: italic; }
+
+.to-top { position: fixed; right: 16px; bottom: 16px; z-index: 55; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; opacity: 0; visibility: hidden; transition: opacity 250ms ease, visibility 250ms, translate 250ms ease; translate: 0 12px; }
+.to-top.is-shown { opacity: 1; visibility: visible; translate: 0 0; }
+.live-toast { right: auto; left: 16px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .to-top { position: fixed; }
+
+  /* Pop-ups grow in and fade out, with their backdrop */
+  .welcome-pop[open] { animation: pop-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.35) both; }
+  .welcome-pop .pop-icon { display: inline-block; animation: sway 1.6s ease-in-out 300ms 2; }
+  :is(.welcome-pop, .confirm-dialog)[open]::backdrop { animation: fade-in 260ms ease both; }
+  :is(.welcome-pop, .confirm-dialog).is-closing { animation: pop-out 200ms ease-in forwards; }
+  :is(.welcome-pop, .confirm-dialog).is-closing::backdrop { animation: fade-out 200ms ease-in forwards; }
+
+  /* Fade out what is being removed */
+  .is-removing { animation: fade-away 320ms ease-in forwards; }
+
+  /* Success messages pop */
+  .flash.success { animation: pop-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.35) both; }
+  .nav-pill-count, main .badge { animation-duration: 2.6s; }
+  main h1 { animation: fade-in 600ms ease both; }
+
+  /* Map plots zoom in one after another; the quote ticker fades in */
+  .map-plot { animation: pop-in 360ms ease-out both; animation-delay: calc(var(--i, 0) * 35ms); }
+  .ticker { animation: fade-in 800ms ease both; }
+  .site-footer, footer { animation: fade-in 900ms ease both; }
+
+  html.live-refreshed :is(main h1, .map-plot, .ticker, footer) { animation: none !important; }
+}
+
+@keyframes pop-in { from { opacity: 0; scale: 0.7; } }
+@keyframes pop-out { to { opacity: 0; scale: 0.85; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-away { to { opacity: 0; translate: 40px 0; } }
+@keyframes sway { 25% { rotate: -14deg; } 75% { rotate: 14deg; } }

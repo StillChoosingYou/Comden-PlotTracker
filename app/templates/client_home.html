@@ -2,6 +2,7 @@
 {% block title %}My Garden · Community Garden Plot Tracker{% endblock %}
 {% block content %}
 {% include "_ticker.html" %}
+<span hidden data-welcome="{{ g.user.full_name.split()[0] if g.user.full_name.split() else 'gardener' }}"></span>
 <div class="page-head">
   <div>
     <span class="eyebrow">My Garden</span>
