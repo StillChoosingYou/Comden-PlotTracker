@@ -140,6 +140,7 @@ def sign_in(user_id, password_hash, remember=False):
     session["user_id"] = user_id
     session["pw"] = password_stamp(password_hash)
     session["csrf_token"] = secrets.token_hex(16)
+    session["tour"] = secrets.token_hex(4)  # tutorials show again after each login
 
 
 @bp.route("/register", methods=["GET", "POST"])

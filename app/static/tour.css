@@ -1,0 +1,33 @@
+/* Interactive tutorial */
+.tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden; }
+.tour::backdrop { background: transparent; }
+.tour-spot { position: absolute; border: 2px solid #7fd69a; border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(10 24 15 / 0.62); }
+.tour-hand { position: absolute; width: 48px; height: 56px; z-index: 2; pointer-events: none; }
+.tour-finger { display: block; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+.tour-hand.is-down svg { rotate: 180deg; }
+.tour-outline { fill: #10221a; stroke: #10221a; stroke-width: 4; stroke-linejoin: round; }
+.tour-skin { fill: #ffe0bd; }
+.tour-tap { position: absolute; top: -8px; left: 9px; width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; opacity: 0; }
+.tour-hand.is-down .tour-tap { top: auto; bottom: -8px; }
+.tour-card { position: absolute; z-index: 3; width: min(320px, calc(100% - 20px)); padding: 16px; border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 18px 44px rgb(0 0 0 / 0.35); }
+.tour-card h2 { margin: 2px 0 6px; font-size: 18px; }
+.tour-card p { margin: 0 0 12px; font-size: 14px; }
+.tour-card .tour-count { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.tour-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.tour-buttons [data-skip] { margin-right: auto; }
+.tour-off { display: block; margin: 10px auto 0; padding: 0; border: 0; background: none; color: inherit; font-size: 12px; font-weight: 500; text-decoration: underline; opacity: .7; box-shadow: none; }
+.tour-off:hover { background: none; opacity: 1; }
+.tour-replay { position: fixed; right: 16px; bottom: 68px; z-index: 55; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; font-weight: 800; box-shadow: 0 6px 16px rgb(16 34 21 / 0.3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-replay { position: fixed; }
+  .tour-spot, .tour-hand { transition: top 420ms cubic-bezier(0.22, 1, 0.36, 1), left 420ms cubic-bezier(0.22, 1, 0.36, 1), width 420ms ease, height 420ms ease; }
+  .tour-finger { animation: tour-press 1.3s ease-in-out infinite; }
+  .tour-hand.is-down .tour-finger { animation-name: tour-press-down; }
+  .tour-tap { animation: tour-ring 1.3s ease-out infinite; }
+  .tour-in { animation: tour-card-in 300ms ease-out both; }
+}
+@keyframes tour-press { 0%, 100% { translate: 0 12px; } 45%, 60% { translate: 0 0; } }
+@keyframes tour-press-down { 0%, 100% { translate: 0 -12px; } 45%, 60% { translate: 0 0; } }
+@keyframes tour-ring { 0%, 40% { opacity: 0; scale: 0.3; } 50% { opacity: 0.95; } 90%, 100% { opacity: 0; scale: 1.5; } }
+@keyframes tour-card-in { from { opacity: 0; translate: 0 10px; } }
